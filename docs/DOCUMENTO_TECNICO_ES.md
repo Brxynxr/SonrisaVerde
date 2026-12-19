@@ -78,12 +78,14 @@ SonrisaVerde/
 - `donations`: `id`, `campaign_id (FK)`, `donor_alias`, `donor_type` (`external` | `foundation`), `amount_cop (BIGINT)`, `amount_usdc (NUMERIC(12,2))`, `aml_verified (BOOLEAN)`, `tx_hash`, `certificate_folio (UNIQUE)`, `created_at`.
 - `regulations`: `id`, `slug (UNIQUE)`, `title`, `category`, `content`, `source_label`, `uploaded_by`, `created_at`.
 
-### Caso Real Precargado (Seed en `database/init.sql`)
-- **Organización:** *Tambores Verdes del Atlántico* (`RENOVA-ORG-001`, Puerto Colombia / Atlántico, Economía Circular, 18 beneficiarios comunitarios, 3 roles adultos responsables).
-- **Campaña:** *Tambores y Sonido para Reciclaje con Ritmo* — Meta: **\$1.000.000 COP** (250.00 USDC referencial) en 3 hitos:
-  1. Hito 1 (**\$500.000 COP** / 125.00 USDC): Adquisición de tambores ecológicos y percusión.
-  2. Hito 2 (**\$250.000 COP** / 62.50 USDC): Adquisición de equipo de sonido portátil.
-  3. Hito 3 (**\$250.000 COP** / 62.50 USDC): Primera jornada comunitaria de recolección y danza ambiental.
+### Escenario Multi-Etapa Precargado (Seed en `database/init.sql`)
+1. **Organización 1 (`RENOVA-ORG-001` — *Tambores Verdes del Atlántico*, Puerto Colombia, Economía Circular):** 3/3 módulos, **Sello Renova `active`**, campaña real del reto (*"Tambores y Sonido para Reciclaje con Ritmo"* — **\$1.000.000 COP / 250.00 USDC**), 2 donaciones en Escrow (`\$700k` externo + `\$300k` cofinanciación Fundación) y 3 hitos en sus 3 estados:
+   - Hito 1 (**\$500.000 COP**): `released` (aprobado, con factura y `file_sha256`).
+   - Hito 2 (**\$250.000 COP**): `evidence_submitted` (listo para Auditor IA + liberación en vivo).
+   - Hito 3 (**\$250.000 COP**): `locked` (protegido en Escrow).
+2. **Organización 2 (`RENOVA-ORG-002` — *Guardianes del Manglar de Mallorquín*, Barranquilla, Conservación):** 3/3 módulos, **Sello Renova `pending`** (lista para emitir el sello on-chain en vivo y lanzar campaña con Copiloto IA).
+3. **Organización 3 (`RENOVA-ORG-003` — *Artesanas del Totumo Sostenible*, Usiacurí, Turismo Sostenible):** 2/3 módulos (falta `finance`), **Sello Renova `none`** (demuestra bloqueo `403` antes de completar RENOVA).
+4. **5 Reglamentos base en `regulations`:** DIAN/ESAL, Soportes Contables, Ley 1581 (Habeas Data y Menores), Debida Diligencia SARLAFT y Reglamento Operativo RENOVA.
 
 ---
 

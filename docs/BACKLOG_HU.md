@@ -9,7 +9,7 @@
 
 | ID | Título | Responsable | Carpeta | Fase | Estado |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **HU-01** | Docker Compose + PostgreSQL 16 + Seed Real | **Breyner** | `docker-compose.yml`, `database/` | Demo 1:00 p.m. | Pendiente |
+| **HU-01** | Docker Compose + PostgreSQL 16 + Seed Real | **Breyner** | `docker-compose.yml`, `database/` | Demo 1:00 p.m. | Completada |
 | **HU-02** | Guardrail Anti-PII, SHA-256 y Copiloto IA | **Breyner** | `backend/app/ai/` | Demo 1:00 p.m. | Pendiente |
 | **HU-03** | Auditor IA y RAG Normativo (DIAN/RENOVA) | **Breyner** | `backend/app/ai/`, `knowledge_base/` | Demo 1:00 p.m. | Pendiente |
 | **HU-04** | Backend Core: Orgs, Módulos y Sello Renova | **Elian** | `backend/app/{core,models,routers}` | Demo 1:00 p.m. | Pendiente |
