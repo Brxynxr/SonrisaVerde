@@ -4,10 +4,8 @@ import {
   ExternalLink,
   HeartHandshake,
   Lock,
-  Quote,
   ShieldCheck,
   Sparkles,
-  Sprout,
 } from "lucide-react";
 import { formatCOP, shortHash, stellarExpertTxUrl } from "../lib/format";
 import type { AppRole, Campaign, Organization } from "../lib/types";
@@ -19,30 +17,41 @@ interface HomePageProps {
   onOpenLogin: () => void;
 }
 
+const FLOW_STEPS = [
+  {
+    num: "01",
+    title: "Formación RENOVA",
+    desc: "Cada organización completa 3 módulos prácticos de portafolio, proyectos y contabilidad.",
+  },
+  {
+    num: "02",
+    title: "Sello Renova en Stellar",
+    desc: "Reciclando Sonrisas emite una credencial verificable ligada solo a un ID anónimo.",
+  },
+  {
+    num: "03",
+    title: "Donación en Escrow",
+    desc: "Los aportes quedan protegidos por hitos en Stellar Testnet (visibles en COP y USDC).",
+  },
+  {
+    num: "04",
+    title: "Evidencia y Liberación",
+    desc: "Factura revisada con Auditor IA + huella SHA-256 + aprobación humana antes de liberar.",
+  },
+];
+
 const FOUNDATION_IMPACT = [
-  { value: "196", label: "Estrategias y actividades" },
+  { value: "196", label: "Estrategias ejecutadas" },
   { value: "9.220", label: "Beneficios acumulados" },
   { value: "20.159 kg", label: "Residuos gestionados" },
   { value: "1.905", label: "Árboles sembrados" },
 ];
 
 const THEMATIC_LINES = [
-  {
-    name: "Conservación",
-    desc: "Restauración de manglares, biodiversidad y educación ambiental.",
-  },
-  {
-    name: "Economía circular",
-    desc: "Prevención de residuos, reciclaje inclusivo y transformación de materiales.",
-  },
-  {
-    name: "Turismo sostenible",
-    desc: "Experiencias comunitarias que preservan el patrimonio natural y cultural.",
-  },
-  {
-    name: "Desarrollo territorial",
-    desc: "Bienestar social articulado con el cuidado ambiental y la autonomía local.",
-  },
+  { name: "Conservación", desc: "Restauración de manglares, biodiversidad y cuidado del agua." },
+  { name: "Economía circular", desc: "Prevención de residuos, reciclaje inclusivo y transformación." },
+  { name: "Turismo sostenible", desc: "Experiencias comunitarias que preservan el patrimonio local." },
+  { name: "Desarrollo territorial", desc: "Autonomía productiva articulada con el cuidado ambiental." },
 ];
 
 const COMMUNITY_GALLERY = [
@@ -71,6 +80,21 @@ const COMMUNITY_GALLERY = [
     tag: "Red Reciclando Sonrisas",
     caption: "Comunidades activas construyendo ecosistemas sostenibles.",
   },
+  {
+    src: "/community/educacion-taller.jpg",
+    tag: "Aprender Haciendo",
+    caption: "Formación práctica adaptada al ritmo de cada comunidad.",
+  },
+  {
+    src: "/community/iniciativa-territorio.jpg",
+    tag: "Iniciativas Verdes",
+    caption: "Proyectos locales que fortalecen el tejido ambiental del Atlántico.",
+  },
+  {
+    src: "/community/iniciativa-verde.jpg",
+    tag: "Impacto Sostenible",
+    caption: "Acción colectiva con trazabilidad y propósito social.",
+  },
 ];
 
 const TESTIMONIALS = [
@@ -82,7 +106,7 @@ const TESTIMONIALS = [
   },
   {
     quote:
-      "Como donante del exterior puedo aportar en dólares digitales, ver el equivalente en pesos y comprobar en Stellar en qué fecha se liberó cada hito con su soporte.",
+      "Puedo aportar desde el exterior viendo el equivalente en pesos y comprobar en Stellar en qué fecha se liberó cada hito con su soporte contable.",
     author: "Aliado Ambiental del Caribe",
     role: "Donante verificado · Certificado CERT-RS-2026-0001",
   },
@@ -101,261 +125,325 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
   const sampleMilestone = campaigns[0]?.milestones.find((m) => m.status === "released");
 
   return (
-    <div className="space-y-20 pb-8">
-      {/* 1. Hero institucional limpio con fotografía real */}
-      <section className="grid items-center gap-10 pt-2 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#8CB87E]/50 bg-[#EEF4EB] px-3.5 py-1 text-xs font-medium text-[#1B4332]">
-            <Sprout className="h-3.5 w-3.5 text-[#2D6A4F]" />
-            Fundación Reciclando Sonrisas · Programa RENOVA
-          </div>
+    <div className="space-y-24 pb-12">
+      {/* 1. Hero amplio, respirable y con punto focal editorial */}
+      <section className="grid items-center gap-12 pt-6 lg:grid-cols-12 lg:pt-10">
+        <div className="space-y-7 lg:col-span-6">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#245A41]">
+            <span className="h-2 w-2 rounded-full bg-[#8CB87E]" />
+            Programa RENOVA · Fundación Reciclando Sonrisas
+          </p>
 
-          <h1 className="text-4xl font-bold leading-[1.12] tracking-tight text-[#132219] sm:text-5xl">
-            Capacitación comunitaria y donaciones verificables peso a peso
+          <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-[#112118] sm:text-5xl lg:text-[3.35rem]">
+            De la capacitación al financiamiento verificable en cada comunidad
           </h1>
 
-          <p className="max-w-xl text-base leading-relaxed text-[#4B5D52]">
-            Acompañamos a organizaciones de base del Atlántico desde su formación administrativa hasta
-            recibir fondos protegidos en un escrow por hitos sobre Stellar, con transparencia pública y
-            cero datos personales en blockchain.
+          <p className="max-w-lg text-base leading-relaxed text-[#4A5E52]">
+            Acompañamos a organizaciones de base del Atlántico para que se fortalezcan, reciban su
+            Sello Renova y canalicen donaciones protegidas por hitos en Stellar, sin exponer datos
+            personales en blockchain.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={() => onNavigate("donor")}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#143326] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#245A41]"
             >
               <HeartHandshake className="h-4 w-4" />
-              Donar a una iniciativa
+              Donar ahora
             </button>
             <button
               type="button"
               onClick={onOpenLogin}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#1B4332]/25 bg-white px-6 py-3 text-sm font-semibold text-[#1B4332] hover:bg-[#EEF4EB]"
+              className="inline-flex items-center gap-2 rounded-full border border-[#143326]/20 bg-white px-7 py-3.5 text-sm font-semibold text-[#143326] transition-colors hover:bg-[#EDF4EA]"
             >
-              Ingresar a la plataforma
+              Ingresar
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid max-w-lg grid-cols-3 gap-4 border-t border-[#E3E9DF] pt-5">
+          <div className="grid max-w-md grid-cols-3 gap-6 pt-4">
             <div>
-              <p className="text-xl font-bold tabular-nums text-[#1B4332]">{activeSellos}</p>
-              <p className="text-xs text-[#4B5D52]">Sello Renova activo</p>
+              <p className="text-2xl font-semibold tabular-nums text-[#143326]">{activeSellos}</p>
+              <p className="mt-0.5 text-xs text-[#4A5E52]">Sellos activos</p>
             </div>
             <div>
-              <p className="text-xl font-bold tabular-nums text-[#132219]">{formatCOP(totalDonated)}</p>
-              <p className="text-xs text-[#4B5D52]">Protegido en Escrow</p>
+              <p className="text-2xl font-semibold tabular-nums text-[#112118]">
+                {formatCOP(totalDonated)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#4A5E52]">En Escrow</p>
             </div>
             <div>
-              <p className="text-xl font-bold tabular-nums text-[#2D6A4F]">{formatCOP(totalReleased)}</p>
-              <p className="text-xs text-[#4B5D52]">Liberado con prueba</p>
+              <p className="text-2xl font-semibold tabular-nums text-[#245A41]">
+                {formatCOP(totalReleased)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#4A5E52]">Liberado</p>
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5">
-          <div className="relative overflow-hidden rounded-2xl border border-[#E3E9DF] bg-white shadow-sm">
-            <div className="aspect-[4/4.3] w-full overflow-hidden bg-[#EEF4EB]">
+        {/* Composición fotográfica con prueba on-chain flotante */}
+        <div className="relative lg:col-span-6">
+          <div className="overflow-hidden rounded-3xl bg-[#EDF4EA]">
+            <div className="aspect-[5/4.4] w-full overflow-hidden">
               <img
                 src="/community/manglar-liderazgo.jpg"
                 alt="Liderazgo comunitario y vivero de manglar de Fundación Reciclando Sonrisas"
                 className="h-full w-full object-cover object-top"
               />
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-[#E3E9DF] bg-white px-5 py-3.5 text-xs">
-              <div>
-                <p className="font-semibold text-[#132219]">Atlántico, Colombia</p>
-                <p className="text-[#4B5D52]">Ecosistemas sostenibles con liderazgo local</p>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4EB] px-2.5 py-1 font-medium text-[#1B4332]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#2D6A4F]" />
-                10 años
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4EBE1] bg-white/95 px-5 py-4 shadow-sm backdrop-blur sm:absolute sm:bottom-5 sm:left-5 sm:right-5 sm:mt-0">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EDF4EA] text-[#245A41]">
+                <ShieldCheck className="h-4 w-4" />
               </span>
+              <div>
+                <p className="text-xs font-semibold text-[#112118]">
+                  Tambores Verdes · Hito 1 liberado
+                </p>
+                <p className="font-mono text-[11px] text-[#4A5E52]">
+                  RENOVA-ORG-001 · {formatCOP(500000)} · 0 PII
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("transparency")}
+              className="text-xs font-semibold text-[#245A41] hover:underline"
+            >
+              Ver prueba
+            </button>
           </div>
         </div>
       </section>
 
-      {/* 2. Sobre la Fundación Reciclando Sonrisas */}
-      <section id="fundacion" className="scroll-mt-24 space-y-8">
-        <div className="rounded-2xl bg-[#1B4332] p-8 text-white sm:p-10">
-          <div className="grid gap-8 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-7">
-              <p className="text-xs font-semibold text-[#8CB87E]">Fundación Reciclando Sonrisas</p>
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Transformamos entornos en símbolos de oportunidad
+      {/* 2. Franja secuencial limpia (sin cajas repetitivas) */}
+      <section className="border-y border-[#E4EBE1] py-12">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {FLOW_STEPS.map((step) => (
+            <div key={step.num} className="space-y-2.5">
+              <span className="font-mono text-xs font-medium text-[#8CB87E]">{step.num}</span>
+              <h2 className="text-base font-semibold text-[#112118]">{step.title}</h2>
+              <p className="text-sm leading-relaxed text-[#4A5E52]">{step.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Fundación Reciclando Sonrisas — Bloque arquitectónico verde bosque */}
+      <section id="fundacion" className="scroll-mt-24">
+        <div className="rounded-3xl bg-[#143326] px-7 py-12 text-white sm:px-12 sm:py-14">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-xs font-medium text-[#8CB87E]">
+                10 años en el Atlántico · Entidad vigilada
+              </p>
+              <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
+                Creamos ecosistemas sostenibles, transformando entornos en símbolos de oportunidad
               </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-[#D8E7D3]">
-                Las organizaciones comunitarias del Atlántico tienen 100 % compromiso y arraigo local,
-                pero el 80 % enfrenta brechas contables y el 90 % carece de financiación. Con el
-                programa <strong>RENOVA</strong> fortalecemos sus capacidades antes de canalizar recursos.
+              <p className="max-w-xl text-sm leading-relaxed text-[#D4E4D0]">
+                Las organizaciones de base tienen 100 % compromiso territorial, pero el 80 % necesita
+                fortalecimiento administrativo y el 90 % acceso a recursos. RENOVA cierra esa brecha
+                con herramientas reales y rendición de cuentas transparente.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-4 lg:col-span-5">
-              {FOUNDATION_IMPACT.map((item) => (
-                <div key={item.label} className="rounded-xl bg-white/8 p-4">
-                  <p className="text-2xl font-bold tabular-nums text-[#B7E4C7]">{item.value}</p>
-                  <p className="mt-1 text-xs text-[#D8E7D3]">{item.label}</p>
-                </div>
-              ))}
+
+            <div className="rounded-2xl bg-white px-5 py-3.5 shadow-sm">
+              <img
+                src="/logo-reciclando-sonrisas.png"
+                alt="Fundación Reciclando Sonrisas"
+                className="h-10 w-auto object-contain"
+              />
             </div>
           </div>
 
-          <div className="mt-8 grid gap-3 border-t border-white/15 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-12 grid grid-cols-2 gap-8 border-t border-white/15 pt-10 lg:grid-cols-4">
+            {FOUNDATION_IMPACT.map((item) => (
+              <div key={item.label}>
+                <p className="text-3xl font-semibold tabular-nums text-[#B7E4C7] sm:text-4xl">
+                  {item.value}
+                </p>
+                <p className="mt-1.5 text-xs text-[#D4E4D0]">{item.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-10 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2 lg:grid-cols-4">
             {THEMATIC_LINES.map((line) => (
-              <div key={line.name} className="rounded-lg bg-white/5 p-3.5">
+              <div key={line.name} className="space-y-1">
                 <p className="text-sm font-semibold text-white">{line.name}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#D8E7D3]">{line.desc}</p>
+                <p className="text-xs leading-relaxed text-[#C7DAC3]">{line.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 3. Blockchain Stellar + Escrow + Privacidad + Prueba real verificable */}
-      <section id="blockchain" className="scroll-mt-24 space-y-6">
-        <div className="max-w-2xl space-y-2">
-          <h2 className="text-2xl font-bold tracking-tight text-[#132219]">
-            Por qué usamos Blockchain sobre Stellar
-          </h2>
-          <p className="text-sm leading-relaxed text-[#4B5D52]">
-            Aquí la blockchain no es decorativa: actúa como una caja fuerte pública por etapas y un
-            notario verificable que protege tanto al donante como a la comunidad.
-          </p>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            <div className="rounded-xl border border-[#E3E9DF] bg-white p-5">
-              <ShieldCheck className="h-5 w-5 text-[#2D6A4F]" />
-              <h3 className="mt-3 text-sm font-semibold text-[#132219]">Sello Renova verificable</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4B5D52]">
-                Ninguna organización puede abrir campaña sin completar los 3 módulos RENOVA y recibir su
-                sello emitido por Reciclando Sonrisas en Stellar Testnet.
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E3E9DF] bg-white p-5">
-              <Lock className="h-5 w-5 text-[#2D6A4F]" />
-              <h3 className="mt-3 text-sm font-semibold text-[#132219]">Escrow liberado por hitos</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4B5D52]">
-                Las donaciones no se entregan de golpe: se bloquean en escrow y se liberan tramo por
-                tramo al aprobar cada factura y evidencia.
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E3E9DF] bg-white p-5">
-              <Sparkles className="h-5 w-5 text-[#2D6A4F]" />
-              <h3 className="mt-3 text-sm font-semibold text-[#132219]">IA segura + RAG DIAN</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4B5D52]">
-                Copiloto de formulación, Auditor IA de evidencias y base normativa DIAN/Ley 1581 siempre
-                bajo aprobación humana (*human-in-the-loop*).
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E3E9DF] bg-white p-5">
-              <CheckCircle2 className="h-5 w-5 text-[#2D6A4F]" />
-              <h3 className="mt-3 text-sm font-semibold text-[#132219]">Cero datos personales en cadena</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4B5D52]">
-                Protección estricta de menores y donantes: en Stellar solo viven IDs anónimos, montos y
-                huellas criptográficas SHA-256.
-              </p>
-            </div>
+      {/* 4. Blockchain Stellar + Privacidad + Comprobante real */}
+      <section id="blockchain" className="scroll-mt-24 grid items-center gap-12 lg:grid-cols-12">
+        <div className="space-y-8 lg:col-span-6">
+          <div className="space-y-3">
+            <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#112118]">
+              Transparencia verificable sobre Stellar, sin exponer personas
+            </h2>
+            <p className="text-sm leading-relaxed text-[#4A5E52]">
+              Usamos blockchain exactamente donde aporta confianza real: proteger cada aporte en un
+              escrow por etapas y dejar constancia pública de cada peso liberado.
+            </p>
           </div>
 
-          {/* Muestra real de comprobante on-chain */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#8CB87E] bg-white p-6 lg:col-span-5">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-[#EEF4EB] px-3 py-1 text-xs font-semibold text-[#1B4332]">
-                  Muestra real verificable
-                </span>
-                <span className="font-mono text-xs text-[#2D6A4F]">RENOVA-ORG-001</span>
-              </div>
-
+          <div className="space-y-6">
+            <div className="flex gap-4">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EDF4EA] text-[#245A41]">
+                <Lock className="h-4 w-4" />
+              </span>
               <div>
-                <p className="text-xs text-[#4B5D52]">Caso real · Tambores Verdes del Atlántico</p>
-                <h3 className="mt-1 text-base font-semibold text-[#132219]">
+                <h3 className="text-sm font-semibold text-[#112118]">
+                  Escrow por hitos con aprobación humana
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#4A5E52]">
+                  El dinero permanece protegido y solo se libera cuando la organización sube su factura
+                  y Reciclando Sonrisas la aprueba.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EDF4EA] text-[#245A41]">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-[#112118]">
+                  Copiloto IA, Auditor IA y RAG normativo DIAN
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#4A5E52]">
+                  Ayuda a formular proyectos con presupuestos exactos y consulta reglas de soportes
+                  contables y Ley 1581 sin tomar decisiones financieras solo.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EDF4EA] text-[#245A41]">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-[#112118]">
+                  Privacidad reforzada para niños y donantes
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#4A5E52]">
+                  Guardrail Anti-PII automático: nunca subimos nombres, cédulas ni fotos a Stellar;
+                  solo identificadores anónimos y huellas SHA-256.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Comprobante táctil verificable */}
+        <div className="lg:col-span-6">
+          <div className="rounded-3xl border border-[#E4EBE1] bg-white p-7 shadow-xs sm:p-8">
+            <div className="flex items-center justify-between border-b border-[#E4EBE1] pb-4">
+              <div>
+                <p className="text-xs font-semibold text-[#245A41]">Comprobante verificable en cadena</p>
+                <p className="mt-0.5 font-mono text-xs text-[#4A5E52]">Stellar Testnet · RENOVA-ORG-001</p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF4EA] px-3 py-1 text-xs font-semibold text-[#143326]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#245A41]" />
+                Liberado
+              </span>
+            </div>
+
+            <div className="mt-6 space-y-5">
+              <div>
+                <p className="text-xs text-[#4A5E52]">Iniciativa · Tambores Verdes del Atlántico</p>
+                <h3 className="mt-1 text-lg font-semibold text-[#112118]">
                   {sampleMilestone?.title || "Hito 1: Compra de tambores ecológicos y percusión"}
                 </h3>
               </div>
 
-              <dl className="space-y-2.5 rounded-xl bg-[#FAFBF8] p-4 text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-[#4B5D52]">Monto liberado</dt>
-                  <dd className="font-mono font-semibold text-[#1B4332]">
+              <dl className="divide-y divide-[#E4EBE1] rounded-2xl bg-[#F9FBF7] px-5 py-2 text-xs">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[#4A5E52]">Monto liberado</dt>
+                  <dd className="font-mono text-sm font-semibold text-[#143326]">
                     {formatCOP(sampleMilestone?.amount_cop || 500000)}
                   </dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-[#4B5D52]">Filtro Anti-PII / Menores</dt>
-                  <dd className="font-semibold text-[#2D6A4F]">Aprobado · 0 PII</dd>
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-[#4A5E52]">Protección de datos (Ley 1581)</dt>
+                  <dd className="font-semibold text-[#245A41]">Verificado · 0 PII en cadena</dd>
                 </div>
-                <div>
-                  <dt className="text-[#4B5D52]">Huella de factura (SHA-256)</dt>
-                  <dd className="mt-0.5 font-mono text-[11px] text-[#132219]">
-                    {shortHash(sampleMilestone?.evidence_sha256, 16, 12)}
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="shrink-0 text-[#4A5E52]">Huella SHA-256</dt>
+                  <dd className="truncate font-mono text-[11px] text-[#112118]">
+                    {shortHash(sampleMilestone?.evidence_sha256, 14, 10)}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E9DF] pt-4 text-xs">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
               <a
                 href={stellarExpertTxUrl(sampleMilestone?.release_tx_hash)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-mono font-medium text-[#2D6A4F] hover:underline"
+                className="inline-flex items-center gap-1.5 font-mono font-medium text-[#245A41] hover:underline"
               >
-                Ver en Stellar Expert
+                Inspeccionar en Stellar Expert
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <button
                 type="button"
                 onClick={() => onNavigate("transparency")}
-                className="font-semibold text-[#1B4332] hover:underline"
+                className="font-semibold text-[#143326] hover:underline"
               >
-                Abrir tablero completo
+                Ver tablero público completo
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. Galería comunitaria en bucle continuo */}
-      <section id="comunidad" className="scroll-mt-24 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-[#132219]">
-              Trabajo real en las comunidades del Atlántico
+      {/* 5. Galería comunitaria en bucle continuo (amplia y fluida) */}
+      <section id="comunidad" className="scroll-mt-24 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#112118]">
+              El trabajo vivo de las comunidades
             </h2>
-            <p className="text-sm text-[#4B5D52]">
-              Registro institucional de jornadas de Reciclando Sonrisas (pasa el cursor para pausar).
+            <p className="text-sm text-[#4A5E52]">
+              Jornadas de Reciclando Sonrisas en el Atlántico · pasa el cursor para pausar.
             </p>
           </div>
-          <span className="text-xs text-[#4B5D52]">Galería off-chain · nunca almacenada en blockchain</span>
+          <span className="text-xs text-[#4A5E52]">
+            Galería institucional off-chain · cero fotos en blockchain
+          </span>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3E9DF] bg-white py-5">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-white to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white to-transparent" />
+        <div className="relative overflow-hidden py-2">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#F9FBF7] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#F9FBF7] to-transparent" />
 
-          <div className="animate-community-loop gap-4 px-4">
+          <div className="animate-community-loop gap-5">
             {[...COMMUNITY_GALLERY, ...COMMUNITY_GALLERY].map((item, idx) => (
               <figure
                 key={`${item.src}-${idx}`}
-                className="w-72 shrink-0 overflow-hidden rounded-xl border border-[#E3E9DF] bg-[#FAFBF8]"
+                className="group w-80 shrink-0 overflow-hidden rounded-2xl border border-[#E4EBE1] bg-white"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#EEF4EB]">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#EDF4EA]">
                   <img
                     src={item.src}
                     alt={item.caption}
                     loading="lazy"
-                    className="h-full w-full object-cover object-top"
+                    className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-103"
                   />
                 </div>
-                <figcaption className="space-y-1 p-3.5">
-                  <p className="text-[11px] font-semibold text-[#2D6A4F]">{item.tag}</p>
-                  <p className="text-xs leading-relaxed text-[#4B5D52]">{item.caption}</p>
+                <figcaption className="space-y-1 p-4">
+                  <p className="text-xs font-semibold text-[#245A41]">{item.tag}</p>
+                  <p className="text-xs leading-relaxed text-[#4A5E52]">{item.caption}</p>
                 </figcaption>
               </figure>
             ))}
@@ -363,60 +451,57 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
         </div>
       </section>
 
-      {/* 5. Voces y testimonios de confianza */}
-      <section className="space-y-5">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-[#132219]">
+      {/* 6. Voces editoriales (limpias, con acento lateral en vez de cajas pesadas) */}
+      <section className="space-y-8">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#112118]">
             Confianza construida desde el territorio
           </h2>
-          <p className="text-sm text-[#4B5D52]">
-            Cómo viven el recorrido las comunidades, los donantes y el equipo de Reciclando Sonrisas.
+          <p className="text-sm text-[#4A5E52]">
+            Comunidades fortalecidas, donantes informados y gestión auditable.
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-8 md:grid-cols-3">
           {TESTIMONIALS.map((t) => (
             <blockquote
               key={t.author}
-              className="flex flex-col justify-between rounded-xl border border-[#E3E9DF] bg-white p-6"
+              className="flex flex-col justify-between border-l-2 border-[#8CB87E] pl-5"
             >
-              <div>
-                <Quote className="h-5 w-5 text-[#8CB87E]" />
-                <p className="mt-3 text-sm leading-relaxed text-[#132219]">“{t.quote}”</p>
-              </div>
-              <footer className="mt-5 border-t border-[#E3E9DF] pt-3">
-                <p className="text-xs font-semibold text-[#1B4332]">{t.author}</p>
-                <p className="text-[11px] text-[#4B5D52]">{t.role}</p>
+              <p className="text-sm leading-relaxed text-[#112118]">“{t.quote}”</p>
+              <footer className="mt-5">
+                <p className="text-xs font-semibold text-[#143326]">{t.author}</p>
+                <p className="mt-0.5 text-xs text-[#4A5E52]">{t.role}</p>
               </footer>
             </blockquote>
           ))}
         </div>
       </section>
 
-      {/* 6. CTA final limpio */}
-      <section className="flex flex-wrap items-center justify-between gap-6 rounded-2xl border border-[#8CB87E]/60 bg-[#EEF4EB] p-8">
-        <div className="max-w-xl space-y-1.5">
-          <h2 className="text-xl font-bold text-[#1B4332]">
-            ¿Listo para apoyar o fortalecer una organización comunitaria?
+      {/* 7. Cierre minimalista */}
+      <section className="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-[#E4EBE1] bg-white px-8 py-10 sm:px-12">
+        <div className="max-w-xl space-y-2">
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[#143326]">
+            Acompaña una iniciativa real con transparencia total
           </h2>
-          <p className="text-sm text-[#4B5D52]">
-            Explora las campañas con Sello Renova verificado o ingresa a tu panel según tu rol.
+          <p className="text-sm text-[#4A5E52]">
+            Explora las campañas con Sello Renova activo o ingresa a tu espacio de trabajo en Sonrisa Verde.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => onNavigate("donor")}
-            className="rounded-xl bg-[#1B4332] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
+            className="rounded-full bg-[#143326] px-6 py-3 text-sm font-semibold text-white hover:bg-[#245A41]"
           >
             Ver campañas y donar
           </button>
           <button
             type="button"
             onClick={onOpenLogin}
-            className="rounded-xl border border-[#1B4332]/25 bg-white px-5 py-2.5 text-sm font-semibold text-[#1B4332] hover:bg-[#FAFBF8]"
+            className="rounded-full border border-[#143326]/20 bg-[#F9FBF7] px-6 py-3 text-sm font-semibold text-[#143326] hover:bg-[#EDF4EA]"
           >
-            Ingresar con mi cuenta
+            Ingresar
           </button>
         </div>
       </section>

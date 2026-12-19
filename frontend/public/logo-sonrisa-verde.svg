@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#1B4332" />
+  <!-- Hoja botánica estilizada -->
+  <path
+    d="M18 35C18 22.5 28.5 14 44 14C44 29.5 35.5 40 23 40C20.8 40 19.1 39.6 18 39V35Z"
+    fill="#8CB87E"
+  />
+  <!-- Nervadura orgánica -->
+  <path
+    d="M20 38C25 32 32 25.5 41 18"
+    stroke="#1B4332"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+  <!-- Sonrisa limpia debajo -->
+  <path
+    d="M20 45.5C24.2 50.2 39.8 50.2 44 45.5"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Destello minimalista Stellar -->
+  <circle cx="46" cy="24" r="2.6" fill="#FFFFFF" />
+</svg>

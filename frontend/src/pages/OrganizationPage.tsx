@@ -1,9 +1,12 @@
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   CheckCircle2,
+  FileCheck2,
   Lock,
   Sparkles,
+  Sprout,
   Upload,
   Users,
 } from "lucide-react";
@@ -22,6 +25,8 @@ interface OrganizationPageProps {
   onPublishCampaign: (orgId: number, draft: CampaignDraftResponse) => void;
   onSubmitEvidence: (milestoneId: number, fileName: string, amountCop: number, description: string) => void;
 }
+
+type OrgTab = "renova" | "copilot" | "evidences" | "rag";
 
 const MODULE_LABELS: Record<"portfolio" | "projects" | "finance", { title: string; desc: string }> = {
   portfolio: {
@@ -48,10 +53,11 @@ export function OrganizationPage({
   onSubmitEvidence,
 }: OrganizationPageProps) {
   const [selectedOrgId, setSelectedOrgId] = useState<number>(initialOrgId ?? orgs[0]?.id ?? 1);
+  const [activeTab, setActiveTab] = useState<OrgTab>("renova");
+
   const org = orgs.find((o) => o.id === selectedOrgId) ?? orgs[0];
   const orgCampaigns = campaigns.filter((c) => c.org_id === org?.id);
 
-  // Copiloto IA state
   const [needText, setNeedText] = useState(
     "Necesitamos construir un vivero comunitario de mangle rojo con señalización ecológica y jornada de siembra participativa."
   );
@@ -60,7 +66,6 @@ export function OrganizationPage({
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Evidencia state
   const [evMilestoneId, setEvMilestoneId] = useState<number | null>(null);
   const [evFileName, setEvFileName] = useState("factura_fe9201_jornada.pdf");
   const [evAmount, setEvAmount] = useState(250000);
@@ -87,425 +92,458 @@ export function OrganizationPage({
     }
   }
 
+  const tabs: { id: OrgTab; label: string; icon: typeof Sprout }[] = [
+    { id: "renova", label: "Fortalecimiento y Perfil", icon: Sprout },
+    { id: "copilot", label: "Copiloto IA", icon: Sparkles },
+    { id: "evidences", label: `Evidencias (${orgCampaigns.length})`, icon: FileCheck2 },
+    { id: "rag", label: "Asistente RAG", icon: BookOpen },
+  ];
+
   return (
-    <div className="space-y-8">
-      {/* Selector de organización para demostrar las 3 etapas */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E3E9DF] bg-white p-5">
+    <div className="space-y-7">
+      {/* Encabezado limpio con selector compacto de organización */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4EBE1] pb-5">
         <div>
-          <h1 className="text-xl font-semibold text-[#132219]">Panel de Organización Comunitaria</h1>
-          <p className="text-sm text-[#4B5D52]">
-            Cambia entre las 3 organizaciones precargadas para explorar cada etapa de RENOVA.
+          <p className="font-mono text-xs font-medium text-[#245A41]">{org.anon_id}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#112118]">
+            {org.name}
+          </h1>
+          <p className="mt-0.5 text-sm text-[#4A5E52]">
+            {org.municipality} · {org.thematic_line} · {org.completed_modules}/3 módulos RENOVA
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {orgs.map((o) => {
-            const selected = o.id === org.id;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => {
-                  setSelectedOrgId(o.id);
-                  setDraft(null);
-                  setStatusNotice(null);
-                }}
-                className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                  selected
-                    ? "border-[#1B4332] bg-[#EEF4EB] text-[#1B4332]"
-                    : "border-[#E3E9DF] bg-[#FAFBF8] text-[#4B5D52] hover:border-[#8CB87E]"
-                }`}
-              >
-                <p className="font-semibold">{o.name}</p>
-                <p className="mt-0.5 font-mono text-[11px]">
-                  {o.completed_modules}/3 módulos · Sello: {o.sello_status}
-                </p>
-              </button>
-            );
-          })}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-[#4A5E52]">Cambiar escenario:</label>
+          <select
+            value={org.id}
+            onChange={(e) => {
+              setSelectedOrgId(Number(e.target.value));
+              setDraft(null);
+              setStatusNotice(null);
+            }}
+            className="rounded-full border border-[#E4EBE1] bg-white px-4 py-2 text-xs font-medium text-[#112118] focus:border-[#245A41] focus:outline-none"
+          >
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name} ({o.completed_modules}/3 · Sello: {o.sello_status})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
+      {/* Sub-pestañas enfocadas (una tarea a la vez) */}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                active
+                  ? "bg-[#143326] text-white"
+                  : "border border-[#E4EBE1] bg-white text-[#4A5E52] hover:bg-[#EDF4EA] hover:text-[#143326]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
       {statusNotice && (
-        <div className="rounded-lg border border-[#8CB87E] bg-[#EEF4EB] px-4 py-3 text-sm text-[#1B4332]">
+        <div className="rounded-xl border border-[#8CB87E] bg-[#EDF4EA] px-4 py-3 text-sm text-[#143326]">
           {statusNotice}
         </div>
       )}
 
-      {/* Perfil + Equipo adulto (cero datos de menores) */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="space-y-4 rounded-xl border border-[#E3E9DF] bg-white p-6 lg:col-span-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="font-mono text-xs text-[#2D6A4F]">{org.anon_id}</span>
-              <h2 className="mt-0.5 text-lg font-semibold text-[#132219]">{org.name}</h2>
-              <p className="text-xs text-[#4B5D52]">
-                {org.municipality} · {org.thematic_line}
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                org.sello_status === "active"
-                  ? "bg-[#EEF4EB] text-[#1B4332]"
-                  : org.sello_status === "pending"
-                  ? "bg-amber-50 text-amber-800"
-                  : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              Sello: {org.sello_status === "active" ? "Activo" : org.sello_status === "pending" ? "Pendiente" : "Sin sello"}
-            </span>
-          </div>
-
-          <p className="text-sm leading-relaxed text-[#4B5D52]">{org.story}</p>
-
-          <div className="flex flex-wrap gap-1.5">
-            {org.ods.map((ods) => (
+      {/* TAB 1: Perfil + Módulos RENOVA */}
+      {activeTab === "renova" && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <section className="space-y-5 rounded-2xl border border-[#E4EBE1] bg-white p-6 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#112118]">Portafolio Comunitario</h2>
               <span
-                key={ods}
-                className="rounded-md border border-[#E3E9DF] bg-[#FAFBF8] px-2 py-0.5 text-xs font-medium text-[#1B4332]"
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  org.sello_status === "active"
+                    ? "bg-[#EDF4EA] text-[#143326]"
+                    : org.sello_status === "pending"
+                    ? "bg-amber-50 text-amber-800"
+                    : "bg-slate-100 text-slate-700"
+                }`}
               >
-                {ods}
+                Sello:{" "}
+                {org.sello_status === "active"
+                  ? "Activo"
+                  : org.sello_status === "pending"
+                  ? "Pendiente"
+                  : "Sin sello"}
               </span>
-            ))}
-          </div>
-
-          <div className="border-t border-[#E3E9DF] pt-4">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#132219]">
-              <Users className="h-3.5 w-3.5 text-[#2D6A4F]" />
-              Equipo adulto responsable (off-chain · {org.beneficiaries_count} beneficiarios comunitarios)
-            </h3>
-            <ul className="mt-2 space-y-1.5">
-              {org.members.map((m) => (
-                <li key={m.id} className="rounded-lg bg-[#FAFBF8] px-3 py-2 text-xs">
-                  <span className="font-semibold text-[#132219]">{m.role_title}:</span>{" "}
-                  <span className="text-[#4B5D52]">{m.responsibility}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* Ruta de 3 Módulos RENOVA */}
-        <section className="space-y-4 rounded-xl border border-[#E3E9DF] bg-white p-6 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-[#132219]">Fortalecimiento RENOVA</h2>
-              <p className="text-xs text-[#4B5D52]">
-                Completa los 3 módulos obligatorios para solicitar tu Sello Renova en Stellar Testnet.
-              </p>
             </div>
-            <span className="font-mono text-sm font-semibold text-[#1B4332]">
-              {org.completed_modules}/3
-            </span>
-          </div>
 
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEF4EB]">
-            <div
-              className="h-full rounded-full bg-[#2D6A4F] transition-all"
-              style={{ width: `${(org.completed_modules / 3) * 100}%` }}
-            />
-          </div>
+            <p className="text-sm leading-relaxed text-[#4A5E52]">{org.story}</p>
 
-          <div className="space-y-3">
-            {org.modules.map((mod) => {
-              const info = MODULE_LABELS[mod.module_key];
-              return (
-                <div
-                  key={mod.module_key}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[#E3E9DF] bg-[#FAFBF8] p-4"
+            <div className="flex flex-wrap gap-1.5">
+              {org.ods.map((ods) => (
+                <span
+                  key={ods}
+                  className="rounded-full border border-[#E4EBE1] bg-[#F9FBF7] px-2.5 py-0.5 text-xs font-medium text-[#143326]"
                 >
-                  <div className="max-w-md space-y-1">
-                    <p className="flex items-center gap-2 text-sm font-semibold text-[#132219]">
-                      <CheckCircle2
-                        className={`h-4 w-4 ${mod.completed ? "text-[#2D6A4F]" : "text-slate-300"}`}
-                      />
-                      {info.title}
-                    </p>
-                    <p className="text-xs text-[#4B5D52]">{info.desc}</p>
-                    {mod.artifact_summary && (
-                      <p className="text-xs text-[#1B4332]">Entregable: {mod.artifact_summary}</p>
+                  {ods}
+                </span>
+              ))}
+            </div>
+
+            <div className="border-t border-[#E4EBE1] pt-4">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#112118]">
+                <Users className="h-3.5 w-3.5 text-[#245A41]" />
+                Equipo adulto responsable (off-chain · {org.beneficiaries_count} beneficiarios)
+              </h3>
+              <ul className="mt-2.5 space-y-2">
+                {org.members.map((m) => (
+                  <li key={m.id} className="rounded-xl bg-[#F9FBF7] px-3.5 py-2.5 text-xs">
+                    <span className="font-semibold text-[#112118]">{m.role_title}:</span>{" "}
+                    <span className="text-[#4A5E52]">{m.responsibility}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <section className="space-y-5 rounded-2xl border border-[#E4EBE1] bg-white p-6 lg:col-span-7">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-[#112118]">Ruta de 3 Módulos RENOVA</h2>
+                <p className="text-xs text-[#4A5E52]">
+                  Completa los 3 módulos obligatorios para solicitar el Sello Renova en Stellar.
+                </p>
+              </div>
+              <span className="font-mono text-sm font-semibold text-[#143326]">
+                {org.completed_modules}/3
+              </span>
+            </div>
+
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDF4EA]">
+              <div
+                className="h-full rounded-full bg-[#245A41] transition-all"
+                style={{ width: `${(org.completed_modules / 3) * 100}%` }}
+              />
+            </div>
+
+            <div className="space-y-3">
+              {org.modules.map((mod) => {
+                const info = MODULE_LABELS[mod.module_key];
+                return (
+                  <div
+                    key={mod.module_key}
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-4"
+                  >
+                    <div className="max-w-md space-y-1">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-[#112118]">
+                        <CheckCircle2
+                          className={`h-4 w-4 ${mod.completed ? "text-[#245A41]" : "text-slate-300"}`}
+                        />
+                        {info.title}
+                      </p>
+                      <p className="text-xs text-[#4A5E52]">{info.desc}</p>
+                      {mod.artifact_summary && (
+                        <p className="text-xs text-[#143326]">Entregable: {mod.artifact_summary}</p>
+                      )}
+                    </div>
+                    {!mod.completed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCompleteModule(
+                            org.id,
+                            mod.module_key,
+                            "Tablero financiero y protocolo de facturas DIAN sin datos de menores completado."
+                          );
+                          setStatusNotice("Módulo 3 completado. Ya puedes solicitar tu Sello Renova.");
+                        }}
+                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
+                      >
+                        Completar módulo
+                      </button>
                     )}
                   </div>
-                  {!mod.completed && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onCompleteModule(
-                          org.id,
-                          mod.module_key,
-                          "Tablero financiero y protocolo de facturas DIAN sin datos de menores completado."
-                        );
-                        setStatusNotice("Módulo 3 completado. Ya puedes solicitar tu Sello Renova.");
-                      }}
-                      className="rounded-lg bg-[#2D6A4F] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1B4332]"
-                    >
-                      Completar módulo
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {org.sello_status === "none" && (
-            <div className="flex items-center justify-between rounded-lg border border-[#E3E9DF] bg-[#EEF4EB]/60 p-4">
-              <p className="text-xs text-[#1B4332]">
-                {org.completed_modules === 3
-                  ? "Todos los módulos listos. Envía tu solicitud a Reciclando Sonrisas."
-                  : "Completa el módulo pendiente para habilitar la solicitud del Sello Renova."}
-              </p>
-              <button
-                type="button"
-                disabled={org.completed_modules < 3}
-                onClick={() => {
-                  onRequestSello(org.id);
-                  setStatusNotice(
-                    "Solicitud enviada. Ahora cambia al rol Fundación para emitir el Sello Renova on-chain."
-                  );
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-medium text-white hover:bg-[#2D6A4F] disabled:opacity-40"
-              >
-                <Award className="h-3.5 w-3.5" />
-                Solicitar Sello Renova
-              </button>
+                );
+              })}
             </div>
-          )}
-        </section>
-      </div>
 
-      {/* Copiloto IA de Formulación de Campañas (bloqueado con candado si no tiene sello) */}
-      <section className="rounded-xl border border-[#E3E9DF] bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-[#132219]">
-              <Sparkles className="h-5 w-5 text-[#2D6A4F]" />
-              Crear Campaña con Copiloto IA Seguro
-            </h2>
-            <p className="text-xs text-[#4B5D52]">
-              Describe tu necesidad en lenguaje cotidiano: el Copiloto valida Anti-PII y cuadra los hitos al peso exacto.
-            </p>
-          </div>
-          {org.sello_status !== "active" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-              <Lock className="h-3.5 w-3.5" />
-              Bloqueado sin Sello Renova activo (403)
-            </span>
-          )}
-        </div>
-
-        {org.sello_status !== "active" ? (
-          <div className="mt-4 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-5 text-sm text-amber-900">
-            <strong>{org.name}</strong> todavía no tiene un <strong>Sello Renova activo</strong> en Stellar
-            Testnet. Completa los 3 módulos y pide a la <strong>Fundación Reciclando Sonrisas</strong> que
-            emita tu sello para desbloquear campañas protegidas en escrow.
-          </div>
-        ) : (
-          <div className="mt-4 space-y-4">
-            <div className="grid gap-4 md:grid-cols-12">
-              <div className="md:col-span-8">
-                <label className="text-xs font-medium text-[#4B5D52]">
-                  Describe qué necesita tu comunidad (prueba escribir un teléfono o correo para ver el filtro Anti-PII)
-                </label>
-                <textarea
-                  rows={3}
-                  value={needText}
-                  onChange={(e) => setNeedText(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E3E9DF] bg-[#FAFBF8] p-3 text-sm text-[#132219] focus:border-[#2D6A4F] focus:bg-white focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col justify-between gap-3 md:col-span-4">
-                <div>
-                  <label className="text-xs font-medium text-[#4B5D52]">Meta total en COP</label>
-                  <input
-                    type="number"
-                    min={100000}
-                    step={50000}
-                    value={goalCop}
-                    onChange={(e) => setGoalCop(Number(e.target.value))}
-                    className="mt-1 w-full rounded-lg border border-[#E3E9DF] bg-[#FAFBF8] px-3 py-2 font-mono text-sm text-[#132219]"
-                  />
-                  <p className="mt-1 font-mono text-xs text-[#4B5D52]">
-                    Equivalente referencial: {formatUSDC(goalCop)}
-                  </p>
-                </div>
+            {org.sello_status === "none" && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EDF4EA] p-4">
+                <p className="text-xs text-[#143326]">
+                  {org.completed_modules === 3
+                    ? "Módulos completos. Envía tu solicitud a Reciclando Sonrisas."
+                    : "Completa el módulo pendiente para habilitar tu Sello Renova."}
+                </p>
                 <button
                   type="button"
-                  disabled={copilotLoading}
-                  onClick={handleGenerateDraft}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                  disabled={org.completed_modules < 3}
+                  onClick={() => {
+                    onRequestSello(org.id);
+                    setStatusNotice("Solicitud enviada a Fundación Reciclando Sonrisas.");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-4 py-2 text-xs font-semibold text-white hover:bg-[#245A41] disabled:opacity-40"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  {copilotLoading ? "Estructurando con Groq..." : "Generar borrador con IA"}
+                  <Award className="h-3.5 w-3.5" />
+                  Solicitar Sello Renova
                 </button>
               </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2: Copiloto IA */}
+      {activeTab === "copilot" && (
+        <section className="rounded-2xl border border-[#E4EBE1] bg-white p-6 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-[#112118]">
+                <Sparkles className="h-5 w-5 text-[#245A41]" />
+                Copiloto IA de Formulación de Campañas
+              </h2>
+              <p className="mt-0.5 text-xs text-[#4A5E52]">
+                Describe tu necesidad en tus palabras: el Copiloto aplica Anti-PII y cuadra los hitos al peso exacto.
+              </p>
             </div>
+            {org.sello_status !== "active" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                <Lock className="h-3.5 w-3.5" />
+                Bloqueado sin Sello Renova activo (403)
+              </span>
+            )}
+          </div>
 
-            {draft && (
-              <div className="space-y-4 rounded-xl border border-[#8CB87E] bg-[#FAFBF8] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-[#1B4332]">{draft.title}</h3>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs text-[#2D6A4F]">
-                    motor: {draft.provider_used} · confirmación humana obligatoria
-                  </span>
+          {org.sello_status !== "active" ? (
+            <div className="mt-5 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-6 text-sm text-amber-900">
+              <strong>{org.name}</strong> aún no cuenta con un <strong>Sello Renova activo</strong>. Completa
+              tus 3 módulos en la pestaña anterior y solicita la habilitación a Reciclando Sonrisas.
+            </div>
+          ) : (
+            <div className="mt-5 space-y-5">
+              <div className="grid gap-4 md:grid-cols-12">
+                <div className="md:col-span-8">
+                  <label className="text-xs font-medium text-[#4A5E52]">
+                    Necesidad comunitaria (prueba incluir un correo o teléfono para ver el Guardrail Anti-PII)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={needText}
+                    onChange={(e) => setNeedText(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-3.5 text-sm text-[#112118] focus:border-[#245A41] focus:bg-white focus:outline-none"
+                  />
                 </div>
-
-                {!draft.pii_clean && (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-                    <p className="flex items-center gap-1.5 font-semibold">
-                      <AlertTriangle className="h-4 w-4" />
-                      Guardrail Anti-PII activado (Ley 1581):
+                <div className="flex flex-col justify-between gap-3 md:col-span-4">
+                  <div>
+                    <label className="text-xs font-medium text-[#4A5E52]">Meta total (COP)</label>
+                    <input
+                      type="number"
+                      min={100000}
+                      step={50000}
+                      value={goalCop}
+                      onChange={(e) => setGoalCop(Number(e.target.value))}
+                      className="mt-1.5 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3.5 py-2.5 font-mono text-sm"
+                    />
+                    <p className="mt-1 font-mono text-xs text-[#4A5E52]">
+                      Equivalente: {formatUSDC(goalCop)}
                     </p>
-                    <ul className="mt-1 list-disc pl-5">
-                      {draft.pii_warnings.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </ul>
                   </div>
-                )}
-
-                <p className="text-sm text-[#4B5D52]">{draft.description}</p>
-
-                <div className="grid gap-3 md:grid-cols-3">
-                  {draft.milestones.map((m) => (
-                    <div key={m.order_index} className="rounded-lg border border-[#E3E9DF] bg-white p-3.5">
-                      <p className="text-xs font-semibold text-[#1B4332]">{m.title}</p>
-                      <p className="mt-1 text-xs text-[#4B5D52]">{m.deliverable}</p>
-                      <p className="mt-2 font-mono text-xs font-semibold text-[#132219]">
-                        {formatCOP(m.amount_cop)} · {m.amount_usdc} USDC
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E9DF] pt-3">
-                  <p className="font-mono text-xs text-[#1B4332]">
-                    Suma verificada de hitos:{" "}
-                    <strong>{formatCOP(draft.milestones.reduce((s, m) => s + m.amount_cop, 0))}</strong>
-                  </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      onPublishCampaign(org.id, draft);
-                      setDraft(null);
-                      setStatusNotice("Campaña publicada con Escrow en Stellar Testnet. Ya aparece en la vista Donante.");
-                    }}
-                    className="rounded-lg bg-[#2D6A4F] px-4 py-2 text-sm font-medium text-white hover:bg-[#1B4332]"
+                    disabled={copilotLoading}
+                    onClick={handleGenerateDraft}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#143326] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#245A41] disabled:opacity-50"
                   >
-                    Confirmar y publicar campaña
+                    <Sparkles className="h-4 w-4" />
+                    {copilotLoading ? "Estructurando con Groq..." : "Generar borrador con IA"}
                   </button>
                 </div>
               </div>
-            )}
-          </div>
-        )}
-      </section>
 
-      {/* Evidencias de campañas activas */}
-      {orgCampaigns.length > 0 && (
-        <section className="space-y-4 rounded-xl border border-[#E3E9DF] bg-white p-6">
-          <h2 className="text-lg font-semibold text-[#132219]">Tablero Financiero y Evidencias por Hito</h2>
-          {orgCampaigns.map((camp) => (
-            <div key={camp.id} className="space-y-3 rounded-lg border border-[#E3E9DF] bg-[#FAFBF8] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-[#1B4332]">{camp.title}</h3>
-                  <p className="font-mono text-xs text-[#4B5D52]">
-                    Recaudado: {formatCOP(camp.total_donated_cop)} · Liberado: {formatCOP(camp.total_released_cop)} · En Escrow: {formatCOP(camp.escrow_balance_cop)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {camp.milestones.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E3E9DF] bg-white p-3.5"
-                  >
-                    <div className="max-w-xl">
-                      <p className="text-sm font-medium text-[#132219]">{m.title}</p>
-                      <p className="text-xs text-[#4B5D52]">{m.deliverable}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-xs font-semibold text-[#132219]">
-                        {formatCOP(m.amount_cop)}
-                      </span>
-                      {m.status === "locked" || m.status === "changes_requested" ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEvMilestoneId(m.id);
-                            setEvAmount(m.amount_cop);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2D6A4F]"
-                        >
-                          <Upload className="h-3.5 w-3.5" />
-                          Subir evidencia
-                        </button>
-                      ) : (
-                        <span className="rounded-full bg-[#EEF4EB] px-2.5 py-1 text-xs font-medium text-[#1B4332]">
-                          {m.status === "released" ? "Liberado" : "En revisión Fundación"}
-                        </span>
-                      )}
-                    </div>
+              {draft && (
+                <div className="space-y-4 rounded-2xl border border-[#8CB87E] bg-[#F9FBF7] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-[#143326]">{draft.title}</h3>
+                    <span className="rounded-full bg-white px-3 py-1 font-mono text-xs text-[#245A41]">
+                      motor: {draft.provider_used} · confirmación humana
+                    </span>
                   </div>
-                ))}
-              </div>
 
-              {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (
-                <div className="space-y-3 rounded-lg border border-[#8CB87E] bg-white p-4">
-                  <p className="text-xs font-semibold text-[#1B4332]">
-                    Cargar soporte contable (genera hash SHA-256 y pasa por Auditor IA)
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={evFileName}
-                      onChange={(e) => setEvFileName(e.target.value)}
-                      placeholder="Nombre del archivo factura"
-                      className="rounded-lg border border-[#E3E9DF] px-3 py-2 text-xs"
-                    />
-                    <input
-                      type="number"
-                      value={evAmount}
-                      onChange={(e) => setEvAmount(Number(e.target.value))}
-                      className="rounded-lg border border-[#E3E9DF] px-3 py-2 font-mono text-xs"
-                    />
+                  {!draft.pii_clean && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <AlertTriangle className="h-4 w-4" />
+                        Guardrail Anti-PII activado (Ley 1581):
+                      </p>
+                      <ul className="mt-1 list-disc pl-5">
+                        {draft.pii_warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <p className="text-sm text-[#4A5E52]">{draft.description}</p>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {draft.milestones.map((m) => (
+                      <div key={m.order_index} className="rounded-xl border border-[#E4EBE1] bg-white p-4">
+                        <p className="text-xs font-semibold text-[#143326]">{m.title}</p>
+                        <p className="mt-1 text-xs text-[#4A5E52]">{m.deliverable}</p>
+                        <p className="mt-2 font-mono text-xs font-semibold text-[#112118]">
+                          {formatCOP(m.amount_cop)} · {m.amount_usdc} USDC
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                  <textarea
-                    rows={2}
-                    value={evDesc}
-                    onChange={(e) => setEvDesc(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3E9DF] p-2.5 text-xs"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEvMilestoneId(null)}
-                      className="rounded-lg border border-[#E3E9DF] px-3 py-1.5 text-xs text-[#4B5D52]"
-                    >
-                      Cancelar
-                    </button>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4EBE1] pt-3">
+                    <p className="font-mono text-xs text-[#143326]">
+                      Suma verificada:{" "}
+                      <strong>{formatCOP(draft.milestones.reduce((s, m) => s + m.amount_cop, 0))}</strong>
+                    </p>
                     <button
                       type="button"
                       onClick={() => {
-                        onSubmitEvidence(evMilestoneId, evFileName, evAmount, evDesc);
-                        setEvMilestoneId(null);
-                        setStatusNotice(
-                          "Evidencia enviada con huella SHA-256. Cambia al rol Fundación para auditarla y liberar el hito."
-                        );
+                        onPublishCampaign(org.id, draft);
+                        setDraft(null);
+                        setActiveTab("evidences");
+                        setStatusNotice("Campaña publicada con Escrow en Stellar Testnet.");
                       }}
-                      className="rounded-lg bg-[#2D6A4F] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#1B4332]"
+                      className="rounded-full bg-[#245A41] px-5 py-2 text-xs font-semibold text-white hover:bg-[#143326]"
                     >
-                      Enviar a revisión
+                      Confirmar y publicar campaña
                     </button>
                   </div>
                 </div>
               )}
             </div>
-          ))}
+          )}
         </section>
       )}
 
-      <RagAssistant role="organization" />
+      {/* TAB 3: Evidencias */}
+      {activeTab === "evidences" && (
+        <section className="space-y-4 rounded-2xl border border-[#E4EBE1] bg-white p-6">
+          <h2 className="text-lg font-semibold text-[#112118]">Tablero Financiero y Evidencias</h2>
+          {orgCampaigns.length === 0 ? (
+            <p className="text-sm text-[#4A5E52]">
+              Esta organización aún no tiene campañas publicadas. Crea una desde la pestaña{" "}
+              <strong>Copiloto IA</strong> cuando tengas tu Sello Renova activo.
+            </p>
+          ) : (
+            orgCampaigns.map((camp) => (
+              <div key={camp.id} className="space-y-3 rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#143326]">{camp.title}</h3>
+                    <p className="font-mono text-xs text-[#4A5E52]">
+                      Recaudado: {formatCOP(camp.total_donated_cop)} · Liberado:{" "}
+                      {formatCOP(camp.total_released_cop)} · En Escrow:{" "}
+                      {formatCOP(camp.escrow_balance_cop)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {camp.milestones.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4EBE1] bg-white p-4"
+                    >
+                      <div className="max-w-xl">
+                        <p className="text-sm font-medium text-[#112118]">{m.title}</p>
+                        <p className="text-xs text-[#4A5E52]">{m.deliverable}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-xs font-semibold text-[#112118]">
+                          {formatCOP(m.amount_cop)}
+                        </span>
+                        {m.status === "locked" || m.status === "changes_requested" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEvMilestoneId(m.id);
+                              setEvAmount(m.amount_cop);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#245A41]"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            Subir evidencia
+                          </button>
+                        ) : (
+                          <span className="rounded-full bg-[#EDF4EA] px-3 py-1 text-xs font-medium text-[#143326]">
+                            {m.status === "released" ? "Liberado" : "En revisión Fundación"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (
+                  <div className="space-y-3 rounded-xl border border-[#8CB87E] bg-white p-4">
+                    <p className="text-xs font-semibold text-[#143326]">
+                      Cargar soporte contable (genera hash SHA-256 y pasa por Auditor IA)
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={evFileName}
+                        onChange={(e) => setEvFileName(e.target.value)}
+                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        value={evAmount}
+                        onChange={(e) => setEvAmount(Number(e.target.value))}
+                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 font-mono text-xs"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={evDesc}
+                      onChange={(e) => setEvDesc(e.target.value)}
+                      className="w-full rounded-lg border border-[#E4EBE1] p-2.5 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEvMilestoneId(null)}
+                        className="rounded-full border border-[#E4EBE1] px-3.5 py-1.5 text-xs text-[#4A5E52]"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSubmitEvidence(evMilestoneId, evFileName, evAmount, evDesc);
+                          setEvMilestoneId(null);
+                          setStatusNotice("Evidencia enviada con huella SHA-256 para auditoría de la Fundación.");
+                        }}
+                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143326]"
+                      >
+                        Enviar a revisión
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: RAG Normativo */}
+      {activeTab === "rag" && <RagAssistant role="organization" />}
     </div>
   );
 }

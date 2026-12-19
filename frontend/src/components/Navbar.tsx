@@ -3,6 +3,7 @@ import { shortHash } from "../lib/format";
 import type { WalletState } from "../lib/stellar";
 import type { AppRole } from "../lib/types";
 import type { UserSession } from "./LoginModal";
+import { SonrisaVerdeLogo } from "./SonrisaVerdeLogo";
 
 interface NavbarProps {
   view: AppRole;
@@ -48,15 +49,7 @@ export function Navbar({
           onClick={() => onChangeView("home")}
           className="flex items-center gap-3 text-left"
         >
-          <img
-            src="/logo-reciclando-sonrisas.png"
-            alt="Fundación Reciclando Sonrisas"
-            className="h-9 w-auto object-contain"
-          />
-          <div className="border-l border-[#E3E9DF] pl-3">
-            <p className="text-sm font-semibold tracking-tight text-[#1B4332]">Renova Trust</p>
-            <p className="text-[11px] text-[#4B5D52]">Programa RENOVA · Stellar</p>
-          </div>
+          <SonrisaVerdeLogo />
         </button>
 
         {/* Navegación contextual: Landing pública vs Sesión autenticada */}

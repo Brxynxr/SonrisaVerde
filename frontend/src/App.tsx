@@ -392,7 +392,7 @@ export function App() {
       <footer className="no-print mt-12 border-t border-[#E3E9DF] bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[#4B5D52] sm:px-6">
           <p>
-            SonrisaVerde · Renova Trust — Programa RENOVA de Fundación Reciclando Sonrisas (Barranquilla, Atlántico)
+            Sonrisa Verde — Plataforma RENOVA de Fundación Reciclando Sonrisas (Barranquilla, Atlántico)
           </p>
           <p className="font-mono">Stellar Testnet · Cero PII en blockchain</p>
         </div>

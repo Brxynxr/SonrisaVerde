@@ -66,13 +66,13 @@ export function LoginModal({ open, orgs, onClose, onLogin }: LoginModalProps) {
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <img
-              src="/favicon.png"
-              alt="Reciclando Sonrisas"
-              className="h-9 w-9 rounded-lg border border-[#E3E9DF] object-contain p-1"
+              src="/logo-sonrisa-verde.svg"
+              alt="Sonrisa Verde"
+              className="h-10 w-10 rounded-xl"
             />
             <div>
               <h2 id="login-modal-title" className="text-lg font-semibold text-[#132219]">
-                Ingresar a Renova Trust
+                Ingresar a Sonrisa Verde
               </h2>
               <p className="text-xs text-[#4B5D52]">
                 Selecciona tu perfil para acceder a tu espacio de trabajo.
