@@ -16,6 +16,7 @@ import type { Campaign, CampaignDraftResponse, Organization } from "../lib/types
 interface OrganizationPageProps {
   orgs: Organization[];
   campaigns: Campaign[];
+  initialOrgId?: number;
   onCompleteModule: (orgId: number, moduleKey: "portfolio" | "projects" | "finance", summary: string) => void;
   onRequestSello: (orgId: number) => void;
   onPublishCampaign: (orgId: number, draft: CampaignDraftResponse) => void;
@@ -40,12 +41,13 @@ const MODULE_LABELS: Record<"portfolio" | "projects" | "finance", { title: strin
 export function OrganizationPage({
   orgs,
   campaigns,
+  initialOrgId,
   onCompleteModule,
   onRequestSello,
   onPublishCampaign,
   onSubmitEvidence,
 }: OrganizationPageProps) {
-  const [selectedOrgId, setSelectedOrgId] = useState<number>(orgs[0]?.id ?? 1);
+  const [selectedOrgId, setSelectedOrgId] = useState<number>(initialOrgId ?? orgs[0]?.id ?? 1);
   const org = orgs.find((o) => o.id === selectedOrgId) ?? orgs[0];
   const orgCampaigns = campaigns.filter((c) => c.org_id === org?.id);
 

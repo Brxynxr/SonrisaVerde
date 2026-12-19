@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LoginModal, type UserSession } from "./components/LoginModal";
 import { Navbar } from "./components/Navbar";
 import {
   checkApiHealth,
@@ -27,6 +28,8 @@ import { HomePage } from "./pages/HomePage";
 import { OrganizationPage } from "./pages/OrganizationPage";
 import { TransparencyPage } from "./pages/TransparencyPage";
 
+const SESSION_KEY = "sonrisaverde_session_v1";
+
 const INITIAL_WALLET: WalletState = {
   installed: false,
   connected: false,
@@ -38,8 +41,20 @@ const INITIAL_WALLET: WalletState = {
   demoMode: false,
 };
 
+function loadSavedSession(): UserSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as UserSession) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
-  const [role, setRole] = useState<AppRole>("home");
+  const [session, setSession] = useState<UserSession | null>(() => loadSavedSession());
+  const [view, setView] = useState<AppRole>(() => loadSavedSession()?.role ?? "home");
+  const [loginOpen, setLoginOpen] = useState(false);
+
   const [orgs, setOrgs] = useState<Organization[]>(SEED_ORGANIZATIONS);
   const [campaigns, setCampaigns] = useState<Campaign[]>(SEED_CAMPAIGNS);
   const [regulations, setRegulations] = useState<RegulationDocument[]>(SEED_REGULATIONS);
@@ -63,6 +78,30 @@ export function App() {
     bootstrap();
   }, []);
 
+  function handleLogin(nextSession: UserSession) {
+    setSession(nextSession);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+    setLoginOpen(false);
+    setView(nextSession.role);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleLogout() {
+    setSession(null);
+    localStorage.removeItem(SESSION_KEY);
+    setView("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleNavigate(nextView: AppRole) {
+    if ((nextView === "organization" || nextView === "foundation") && !session) {
+      setLoginOpen(true);
+      return;
+    }
+    setView(nextView);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function handleConnectWallet() {
     setFriendbotMsg(null);
     const next = await connectStellarWallet();
@@ -70,7 +109,7 @@ export function App() {
   }
 
   function handleEnableDemoWallet() {
-    setFriendbotMsg("Modo Demo Testnet activado (ideal para probar el flujo sin extensión instalada).");
+    setFriendbotMsg("Modo Demo Testnet activado.");
     setWallet({
       installed: false,
       connected: true,
@@ -111,7 +150,9 @@ export function App() {
 
   function handleRequestSello(orgId: number) {
     setOrgs((prev) =>
-      prev.map((o) => (o.id === orgId && o.completed_modules === 3 ? { ...o, sello_status: "pending" } : o))
+      prev.map((o) =>
+        o.id === orgId && o.completed_modules === 3 ? { ...o, sello_status: "pending" } : o
+      )
     );
   }
 
@@ -134,7 +175,8 @@ export function App() {
     const org = orgs.find((o) => o.id === orgId);
     if (!org || org.sello_status !== "active") return;
     const newId = Math.max(0, ...campaigns.map((c) => c.id)) + 1;
-    const baseMilestoneId = Math.max(0, ...campaigns.flatMap((c) => c.milestones.map((m) => m.id))) + 1;
+    const baseMilestoneId =
+      Math.max(0, ...campaigns.flatMap((c) => c.milestones.map((m) => m.id))) + 1;
 
     const created: Campaign = {
       id: newId,
@@ -291,8 +333,11 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#FAFBF8] text-[#132219]">
       <Navbar
-        role={role}
-        onChangeRole={setRole}
+        view={view}
+        session={session}
+        onChangeView={handleNavigate}
+        onOpenLogin={() => setLoginOpen(true)}
+        onLogout={handleLogout}
         wallet={wallet}
         apiLive={apiLive}
         onConnectWallet={handleConnectWallet}
@@ -302,20 +347,26 @@ export function App() {
       />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {role === "home" && (
-          <HomePage orgs={orgs} campaigns={campaigns} onNavigate={setRole} />
+        {view === "home" && (
+          <HomePage
+            orgs={orgs}
+            campaigns={campaigns}
+            onNavigate={handleNavigate}
+            onOpenLogin={() => setLoginOpen(true)}
+          />
         )}
-        {role === "organization" && (
+        {view === "organization" && session?.role === "organization" && (
           <OrganizationPage
             orgs={orgs}
             campaigns={campaigns}
+            initialOrgId={session.orgId}
             onCompleteModule={handleCompleteModule}
             onRequestSello={handleRequestSello}
             onPublishCampaign={handlePublishCampaign}
             onSubmitEvidence={handleSubmitEvidence}
           />
         )}
-        {role === "foundation" && (
+        {view === "foundation" && session?.role === "foundation" && (
           <FoundationPage
             orgs={orgs}
             campaigns={campaigns}
@@ -327,9 +378,16 @@ export function App() {
             onAddRegulation={(doc) => setRegulations((prev) => [doc, ...prev])}
           />
         )}
-        {role === "donor" && <DonorPage campaigns={campaigns} onDonate={handleDonate} />}
-        {role === "transparency" && <TransparencyPage orgs={orgs} campaigns={campaigns} />}
+        {view === "donor" && <DonorPage campaigns={campaigns} onDonate={handleDonate} />}
+        {view === "transparency" && <TransparencyPage orgs={orgs} campaigns={campaigns} />}
       </main>
+
+      <LoginModal
+        open={loginOpen}
+        orgs={orgs}
+        onClose={() => setLoginOpen(false)}
+        onLogin={handleLogin}
+      />
 
       <footer className="no-print mt-12 border-t border-[#E3E9DF] bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[#4B5D52] sm:px-6">
