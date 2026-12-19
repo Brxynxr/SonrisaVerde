@@ -1,7 +1,7 @@
 .env
-# Machine-local symlinked skills (stellar-build)
-.agents/skills/*
-!.agents/skills/sonrisaverde-team-workflow/
+# Local agent skills/config & personal notes (never committed)
+.agents/
+NOTAS_PROYECTO.md
 
 # Python / Backend
 backend/.venv/
