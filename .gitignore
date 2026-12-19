@@ -15,5 +15,6 @@ backend/uploads/
 # Frontend / Node
 frontend/node_modules/
 frontend/dist/
+frontend/*.tsbuildinfo
 frontend/.env
 frontend/.env.local

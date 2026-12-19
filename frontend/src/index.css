@@ -26,6 +26,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes community-loop {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-community-loop {
+  display: flex;
+  width: max-content;
+  animation: community-loop 38s linear infinite;
+}
+
+.animate-community-loop:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-community-loop {
+    animation: none;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -15,6 +15,34 @@ const FOUNDATION_IMPACT = [
   { value: "1.905", label: "Árboles sembrados" },
 ];
 
+const COMMUNITY_GALLERY = [
+  {
+    src: "/community/manglar-liderazgo.jpg",
+    tag: "Conservación · Manglar",
+    caption: "Liderazgo territorial y viveros comunitarios en el Atlántico.",
+  },
+  {
+    src: "/community/taller-agua.jpg",
+    tag: "Educación Ambiental",
+    caption: "Talleres prácticos sobre cuidado del agua y cuerpos hídricos.",
+  },
+  {
+    src: "/community/jornada-comunidad.jpg",
+    tag: "Desarrollo Territorial",
+    caption: "Jornadas comunitarias de participación e identidad local.",
+  },
+  {
+    src: "/community/educacion-verde.jpg",
+    tag: "Economía Circular",
+    caption: "Formación temprana en aprovechamiento y cuidado del entorno.",
+  },
+  {
+    src: "/community/sonrisas-escuela.jpg",
+    tag: "Red Reciclando Sonrisas",
+    caption: "Comunidades activas construyendo ecosistemas sostenibles.",
+  },
+];
+
 const JOURNEY_STEPS = [
   {
     step: "1",
@@ -150,6 +178,50 @@ export function HomePage({ orgs, campaigns, onNavigate }: HomePageProps) {
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* Galería en bucle continuo del trabajo real en comunidad */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-semibold text-[#132219]">
+              Trabajo real en las comunidades del Atlántico
+            </h2>
+            <p className="text-sm text-[#4B5D52]">
+              Jornadas de Reciclando Sonrisas (galería institucional off-chain · pasa el cursor para pausar).
+            </p>
+          </div>
+          <span className="text-xs text-[#4B5D52]">
+            Cero fotos ni datos personales se suben a blockchain
+          </span>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3E9DF] bg-white py-5">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-white to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white to-transparent" />
+
+          <div className="animate-community-loop gap-4 px-4">
+            {[...COMMUNITY_GALLERY, ...COMMUNITY_GALLERY].map((item, idx) => (
+              <figure
+                key={`${item.src}-${idx}`}
+                className="w-72 shrink-0 overflow-hidden rounded-xl border border-[#E3E9DF] bg-[#FAFBF8]"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#EEF4EB]">
+                  <img
+                    src={item.src}
+                    alt={item.caption}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <figcaption className="space-y-1 p-3.5">
+                  <p className="text-[11px] font-semibold text-[#2D6A4F]">{item.tag}</p>
+                  <p className="text-xs leading-relaxed text-[#4B5D52]">{item.caption}</p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Trayectoria real de Reciclando Sonrisas */}
