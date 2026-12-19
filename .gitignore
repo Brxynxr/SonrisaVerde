@@ -1,0 +1,19 @@
+.env
+# Machine-local symlinked skills (stellar-build)
+.agents/skills/*
+!.agents/skills/sonrisaverde-team-workflow/
+
+# Python / Backend
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+backend/.env
+backend/*.db
+backend/uploads/
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
