@@ -14,10 +14,10 @@
 | **HU-03** | Auditor IA y RAG Normativo (DIAN/RENOVA) | **Breyner** | `backend/app/ai/`, `knowledge_base/` | Demo 1:00 p.m. | Completada |
 | **HU-04** | Backend Core: Orgs, Módulos y Sello Renova | **Elian** | `backend/app/{core,models,routers}` | Demo 1:00 p.m. | Pendiente |
 | **HU-05** | Backend: Campañas, Escrow, Hitos y Certificados | **Elian** | `backend/app/routers/` | Demo 1:00 p.m. | Pendiente |
-| **HU-06** | Frontend Base, Portada y Wallet Stellar | **Breyner** | `frontend/src/{lib,components}` | Demo 1:00 p.m. | Pendiente |
-| **HU-07** | Frontend: Panel Organización Comunitaria | **Breyner** | `frontend/src/pages/` | Demo 1:00 p.m. | Pendiente |
-| **HU-08** | Frontend: Panel Fundación Reciclando Sonrisas | **Breyner** | `frontend/src/pages/` | Demo 1:00 p.m. | Pendiente |
-| **HU-09** | Frontend: Donante, Transparencia y QA (`pytest`) | **Breyner** | `frontend/src/pages/`, `backend/tests/` | Demo 1:00 p.m. | Pendiente |
+| **HU-06** | Frontend Base, Portada y Wallet Stellar | **Breyner** | `frontend/src/{lib,components}` | Demo 1:00 p.m. | Completada |
+| **HU-07** | Frontend: Panel Organización Comunitaria | **Breyner** | `frontend/src/pages/` | Demo 1:00 p.m. | Completada |
+| **HU-08** | Frontend: Panel Fundación Reciclando Sonrisas | **Breyner** | `frontend/src/pages/` | Demo 1:00 p.m. | Completada |
+| **HU-09** | Frontend: Donante, Transparencia y QA (`pytest`) | **Breyner** | `frontend/src/pages/`, `backend/tests/` | Demo 1:00 p.m. | Completada |
 | **HU-10** | Backend: Rutas IA/RAG, Horizon Testnet y `README` | **Elian** | `backend/app/{routers,services}` | Entrega Dom | Pendiente |
 
 ---

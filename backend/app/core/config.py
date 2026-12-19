@@ -39,11 +39,16 @@ def get_settings() -> Settings:
         "CORS_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173",
     )
+    raw_db_url = os.getenv(
+        "DATABASE_URL",
+        "postgresql://renova_user:renova_dev_password_change_me@localhost:5432/sonrisaverde",
+    )
+    # Permite correr uvicorn directo en Windows/Linux sin cambiar .env (que usa @db: para Docker)
+    if not Path("/.dockerenv").exists() and "@db:" in raw_db_url:
+        raw_db_url = raw_db_url.replace("@db:", "@localhost:")
+
     return Settings(
-        database_url=os.getenv(
-            "DATABASE_URL",
-            "postgresql://renova_user:renova_dev_password_change_me@localhost:5432/sonrisaverde",
-        ),
+        database_url=raw_db_url,
         cors_origins=[o.strip() for o in raw_origins.split(",") if o.strip()],
         stellar_network=os.getenv("STELLAR_NETWORK", "TESTNET"),
         stellar_horizon_url=os.getenv(
