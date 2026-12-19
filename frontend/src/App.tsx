@@ -6,6 +6,7 @@ import {
   fetchCampaigns,
   fetchOrganizations,
   fetchRegulations,
+  type EvidenceAuditApiResponse,
 } from "./lib/api";
 import { SEED_CAMPAIGNS, SEED_ORGANIZATIONS, SEED_REGULATIONS } from "./lib/seedFallback";
 import {
@@ -219,9 +220,10 @@ export function App() {
     milestoneId: number,
     fileName: string,
     amountCop: number,
-    description: string
+    description: string,
+    audit?: EvidenceAuditApiResponse
   ) {
-    const sha = generateSimulatedTestnetHash("sha256");
+    const sha = audit?.file_sha256 || generateSimulatedTestnetHash("sha256");
     setCampaigns((prev) =>
       prev.map((c) => ({
         ...c,
@@ -240,10 +242,16 @@ export function App() {
                 reported_amount_cop: amountCop,
                 file_name: fileName,
                 file_sha256: sha,
-                pii_clean: true,
-                pii_warnings: [],
-                ai_recommendation: matches ? "approve" : "request_changes",
-                ai_notes: matches
+                pii_clean: audit ? audit.pii_clean : true,
+                pii_warnings: audit ? audit.pii_warnings : [],
+                ai_recommendation: audit
+                  ? audit.recommendation
+                  : matches
+                  ? "approve"
+                  : "request_changes",
+                ai_notes: audit
+                  ? audit.audit_notes
+                  : matches
                   ? "Monto coherente con el hito, soporte referenciado y filtro Anti-PII limpio. Listo para validación humana."
                   : "El monto reportado difiere del presupuesto del hito. Revisar antes de liberar.",
                 foundation_notes: "",

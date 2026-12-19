@@ -4,16 +4,20 @@ import {
   BookOpen,
   CheckCircle2,
   FileCheck2,
+  FileText,
   Lock,
+  ShieldCheck,
   Sparkles,
   Sprout,
   Upload,
+  UploadCloud,
   Users,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RagAssistant } from "../components/RagAssistant";
-import { formulateCampaignAi } from "../lib/api";
-import { formatCOP, formatUSDC } from "../lib/format";
+import { auditEvidenceApi, formulateCampaignAi, type EvidenceAuditApiResponse } from "../lib/api";
+import { computeFileSha256, formatCOP, formatFileSize, formatUSDC } from "../lib/format";
 import type { Campaign, CampaignDraftResponse, Organization } from "../lib/types";
 
 interface OrganizationPageProps {
@@ -23,7 +27,13 @@ interface OrganizationPageProps {
   onCompleteModule: (orgId: number, moduleKey: "portfolio" | "projects" | "finance", summary: string) => void;
   onRequestSello: (orgId: number) => void;
   onPublishCampaign: (orgId: number, draft: CampaignDraftResponse) => void;
-  onSubmitEvidence: (milestoneId: number, fileName: string, amountCop: number, description: string) => void;
+  onSubmitEvidence: (
+    milestoneId: number,
+    fileName: string,
+    amountCop: number,
+    description: string,
+    audit?: EvidenceAuditApiResponse
+  ) => void;
 }
 
 type OrgTab = "renova" | "copilot" | "evidences" | "rag";
@@ -68,10 +78,46 @@ export function OrganizationPage({
 
   const [evMilestoneId, setEvMilestoneId] = useState<number | null>(null);
   const [evFileName, setEvFileName] = useState("factura_fe9201_jornada.pdf");
+  const [evFileSize, setEvFileSize] = useState<number | null>(null);
+  const [evFileSha256, setEvFileSha256] = useState<string | null>(null);
+  const [evPreviewUrl, setEvPreviewUrl] = useState<string | null>(null);
+  const [evDragActive, setEvDragActive] = useState(false);
+  const [evError, setEvError] = useState<string | null>(null);
+  const [evSubmitting, setEvSubmitting] = useState(false);
   const [evAmount, setEvAmount] = useState(250000);
   const [evDesc, setEvDesc] = useState(
     "Factura electrónica de logística y pesaje de 180 kg de residuos aprovechables en jornada comunitaria (sin rostros de menores)."
   );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handlePickedFile(file: File | undefined) {
+    if (!file) return;
+    setEvError(null);
+    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      setEvError("Formato no permitido. Sube un archivo PDF, JPG, PNG o WEBP.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setEvError("El archivo supera el límite de 10 MB.");
+      return;
+    }
+    setEvFileName(file.name);
+    setEvFileSize(file.size);
+    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
+    setEvPreviewUrl(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+    const sha = await computeFileSha256(file);
+    setEvFileSha256(sha);
+  }
+
+  function clearPickedFile() {
+    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
+    setEvPreviewUrl(null);
+    setEvFileSize(null);
+    setEvFileSha256(null);
+    setEvError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   if (!org) return null;
 
@@ -489,53 +535,183 @@ export function OrganizationPage({
                   ))}
                 </div>
 
-                {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (
-                  <div className="space-y-3 rounded-xl border border-[#8CB87E] bg-white p-4">
-                    <p className="text-xs font-semibold text-[#143326]">
-                      Cargar soporte contable (genera hash SHA-256 y pasa por Auditor IA)
-                    </p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <input
-                        type="text"
-                        value={evFileName}
-                        onChange={(e) => setEvFileName(e.target.value)}
-                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="number"
-                        value={evAmount}
-                        onChange={(e) => setEvAmount(Number(e.target.value))}
-                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 font-mono text-xs"
-                      />
-                    </div>
-                    <textarea
-                      rows={2}
-                      value={evDesc}
-                      onChange={(e) => setEvDesc(e.target.value)}
-                      className="w-full rounded-lg border border-[#E4EBE1] p-2.5 text-xs"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEvMilestoneId(null)}
-                        className="rounded-full border border-[#E4EBE1] px-3.5 py-1.5 text-xs text-[#4A5E52]"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSubmitEvidence(evMilestoneId, evFileName, evAmount, evDesc);
-                          setEvMilestoneId(null);
-                          setStatusNotice("Evidencia enviada con huella SHA-256 para auditoría de la Fundación.");
+                {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (() => {
+                  const targetMilestone = camp.milestones.find((m) => m.id === evMilestoneId)!;
+                  return (
+                    <div className="space-y-4 rounded-2xl border border-[#8CB87E] bg-white p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-[#143326]">
+                            Cargar muestra y soporte contable — {targetMilestone.title}
+                          </p>
+                          <p className="text-xs text-[#4A5E52]">
+                            Arrastra tu factura PDF o foto de los bienes (sin rostros de menores). Calculamos su huella SHA-256 al instante.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearPickedFile();
+                            setEvMilestoneId(null);
+                          }}
+                          className="rounded-lg p-1 text-[#4A5E52] hover:bg-[#EDF4EA]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {/* Zona Drag & Drop */}
+                      <div
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setEvDragActive(true);
                         }}
-                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143326]"
+                        onDragLeave={() => setEvDragActive(false)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setEvDragActive(false);
+                          void handlePickedFile(e.dataTransfer.files?.[0]);
+                        }}
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                          evDragActive
+                            ? "border-[#143326] bg-[#EDF4EA]"
+                            : "border-[#8CB87E]/70 bg-[#F9FBF7] hover:border-[#245A41] hover:bg-[#EDF4EA]/50"
+                        }`}
                       >
-                        Enviar a revisión
-                      </button>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".pdf,image/jpeg,image/png,image/webp"
+                          onChange={(e) => void handlePickedFile(e.target.files?.[0])}
+                          className="hidden"
+                        />
+
+                        {evFileSha256 ? (
+                          <div className="flex flex-wrap items-center justify-center gap-4 text-left">
+                            {evPreviewUrl ? (
+                              <img
+                                src={evPreviewUrl}
+                                alt="Vista previa de evidencia"
+                                className="h-16 w-20 rounded-xl border border-[#E4EBE1] object-cover"
+                              />
+                            ) : (
+                              <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#EDF4EA] text-[#245A41]">
+                                <FileText className="h-6 w-6" />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="truncate text-xs font-semibold text-[#112118]">
+                                {evFileName}{" "}
+                                {evFileSize !== null && (
+                                  <span className="font-normal text-[#4A5E52]">
+                                    ({formatFileSize(evFileSize)})
+                                  </span>
+                                )}
+                              </p>
+                              <p className="break-all font-mono text-[11px] text-[#245A41]">
+                                SHA-256 real: {evFileSha256}
+                              </p>
+                              <p className="flex items-center gap-1 text-[11px] text-[#4A5E52]">
+                                <ShieldCheck className="h-3.5 w-3.5 text-[#245A41]" />
+                                El archivo se guarda off-chain; solo esta huella va a Stellar Testnet.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <UploadCloud className="mx-auto h-8 w-8 text-[#245A41]" />
+                            <p className="text-sm font-medium text-[#112118]">
+                              Arrastra y suelta tu factura o foto aquí, o haz clic para seleccionar
+                            </p>
+                            <p className="text-xs text-[#4A5E52]">
+                              PDF, JPG, PNG o WEBP · Máximo 10 MB · Cero rostros de menores (Ley 1581)
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {evError && (
+                        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{evError}</p>
+                      )}
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="text-xs font-medium text-[#4A5E52]">Nombre del soporte</label>
+                          <input
+                            type="text"
+                            value={evFileName}
+                            onChange={(e) => setEvFileName(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-medium text-[#4A5E52]">Monto ejecutado (COP)</label>
+                          <input
+                            type="number"
+                            value={evAmount}
+                            onChange={(e) => setEvAmount(Number(e.target.value))}
+                            className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-[#4A5E52]">
+                          Descripción del entregable y número de factura DIAN
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={evDesc}
+                          onChange={(e) => setEvDesc(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-3 text-xs"
+                        />
+                      </div>
+
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearPickedFile();
+                            setEvMilestoneId(null);
+                          }}
+                          className="rounded-full border border-[#E4EBE1] px-4 py-2 text-xs text-[#4A5E52]"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={evSubmitting}
+                          onClick={async () => {
+                            setEvSubmitting(true);
+                            try {
+                              const audit = await auditEvidenceApi({
+                                milestone_title: targetMilestone.title,
+                                milestone_deliverable: targetMilestone.deliverable,
+                                milestone_amount_cop: targetMilestone.amount_cop,
+                                reported_amount_cop: evAmount,
+                                evidence_description: evDesc,
+                                file_name: evFileName,
+                                file_sha256: evFileSha256 ?? undefined,
+                              });
+                              onSubmitEvidence(evMilestoneId, evFileName, evAmount, evDesc, audit);
+                              clearPickedFile();
+                              setEvMilestoneId(null);
+                              setStatusNotice(
+                                `Evidencia enviada con SHA-256 verificado (Auditor IA: ${audit.provider_used}). Lista para revisión en el Panel Fundación.`
+                              );
+                            } finally {
+                              setEvSubmitting(false);
+                            }
+                          }}
+                          className="rounded-full bg-[#143326] px-5 py-2 text-xs font-semibold text-white hover:bg-[#245A41] disabled:opacity-50"
+                        >
+                          {evSubmitting ? "Analizando con Auditor IA..." : "Enviar soporte a revisión"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             ))
           )}
