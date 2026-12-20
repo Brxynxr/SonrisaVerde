@@ -1,57 +1,83 @@
-# SonrisaVerde · Renova Trust
+# Sonrisa Verde — Plataforma RENOVA sobre Stellar Testnet
 
-Aplicación de demostración para la Fundación Reciclando Sonrisas. Permite registrar un colectivo, documentar su formación, solicitar un sello y publicar campañas con entregables y aprobación por hitos. Está preparada para datos ficticios. El comprobante imprimible es de prueba y no tiene validez tributaria.
+**De la capacitación al financiamiento: donaciones protegidas por hitos y verificables sobre Stellar Testnet.**
 
-## Inicio rápido desde PowerShell
+Evolución digital del programa **RENOVA** de la **Fundación Reciclando Sonrisas** (Barranquilla, Atlántico), construida para el **Reto Bloque Solidario** (QuillaBlocks & Reciclando Sonrisas).
 
-Abre Docker Desktop con contenedores Linux. En la carpeta que contiene `docker-compose.yml` ejecuta las siguientes líneas. Puedes usar el ZIP en una carpeta nueva y conservar tu clon de GitHub por separado.
+---
 
-```powershell
+## 1. Contrato Soroban Desplegado en Stellar Testnet
+
+- **Red:** Stellar Testnet (el constructor del contrato rechaza cualquier otra red).
+- **Contract ID:** `CDJL6JT3AZ76U5FTEMFZAPZGNMMAEP3HRNQR7SSMCOLKFZZPP36XTHII`
+- **Explorador público:** https://stellar.expert/explorer/testnet/contract/CDJL6JT3AZ76U5FTEMFZAPZGNMMAEP3HRNQR7SSMCOLKFZZPP36XTHII
+- **Código fuente Rust:** [contracts/renova/src/lib.rs](contracts/renova/src/lib.rs) (`seal`, `open`, `fund`, `release`, `budget`, `proof`).
+- **WASM compilado:** `backend/contract/renova_escrow.wasm`.
+
+> **Privacidad desde el diseño (Ley 1581 de 2012):** Ningún dato personal ni de menores va a la blockchain. En Stellar solo viven identificadores anónimos, montos de prueba, estado del Sello Renova y huellas criptográficas `SHA-256` de los soportes guardados off-chain.
+
+---
+
+## 2. Capacidades Principales
+
+1. **Fortalecimiento RENOVA (3 Módulos):** Portafolio e Identidad, Formulación de Proyectos y Tablero Financiero. Sin completar los 3 módulos y obtener el **Sello Renova**, el sistema bloquea la creación de campañas (`403 Forbidden`).
+2. **Copiloto IA Seguro + Guardrail Anti-PII (Groq + fallback local):** Estructura proyectos con hitos editables cuya suma coincide al peso exacto (`sum(hitos) == meta`), redactando correos, teléfonos, cédulas y menciones sensibles de menores antes de tocar la IA o la cadena.
+3. **Escrow por Hitos en Soroban + Auditor IA (*Human-in-the-Loop*):** Las donaciones (mostradas en COP y USDC) quedan bloqueadas en el contrato. La organización sube evidencias con **Drag & Drop y cálculo real `SHA-256`**, el Auditor IA las evalúa contra el **RAG Normativo (DIAN / Ley 1581 / SARLAFT / RENOVA)**, y **solo la Fundación Reciclando Sonrisas** aprueba y libera cada tramo.
+4. **Transparencia Pública + Verificador de Integridad `SHA-256`:** Cualquier ciudadano consulta fondos en escrow, liberaciones, perfiles públicos de impacto y puede arrastrar una factura para comprobar en su navegador si su `SHA-256` coincide con la huella registrada en Stellar.
+
+---
+
+## 3. Cómo Levantar el Proyecto
+
+### Opción A — Docker Compose (Linux, macOS y Windows PowerShell)
+
+```bash
+cp .env.example .env
 docker compose up -d --build --wait
 docker compose exec backend python -m app.core.access
-Start-Process "http://localhost:5173"
 ```
 
-El segundo comando muestra los códigos de **demostración** de la fundación y de cada organización. Úsalos en **Ingresar**. El donante puede abrir **Donar** sin clave. No muestres las claves en el video. Al recargar, el navegador vuelve a la vista pública y PostgreSQL conserva los cambios. Si se reconstruye el contenedor, vuelve a consultar los códigos.
+- **Frontend:** http://localhost:5173
+- **API FastAPI + Swagger:** http://localhost:8000/docs
+- **Healthcheck:** http://localhost:8000/api/health
+- El tercer comando imprime los códigos de demostración para iniciar sesión como **Fundación** u **Organización** (no muestres las claves en el video).
 
-- API y Swagger en http://localhost:8000/docs. Salud en http://localhost:8000/api/health. Busca `database_connected: true` y `mode: local`.
-- No hace falta una clave de IA. El copiloto y el asistente tienen respuesta local. Para personalizar las opciones, copia `.env.example` a `.env` solo si no existe. La opción externa usa `GROQ_API_KEY`. El análisis de soportes del recorrido usa las reglas locales.
-- Si PostgreSQL ya usa el puerto 5432, define `$env:POSTGRES_PORT="5433"` antes de levantar Compose. Si hay otro servidor usando 8000 o 5173, detén ese servidor primero. Comprueba los servicios con `docker compose ps` y `docker compose logs --tail 50 backend`.
-- Para detener la demo conservando los datos usa `docker compose down`. Evita la opción de eliminar volúmenes. El SQL inicial se ejecuta cuando el volumen está vacío. La API añade dos tablas auxiliares si hacen falta, sin borrar ni reemplazar registros.
-- Si no tienes Docker, consulta [el arranque manual con PostgreSQL](backend/README.md).
+### Opción B — Desarrollo Local por Separado (Linux / Windows)
 
-## Recorrido para el video
+1. **PostgreSQL 16:** `docker compose up -d db`
+2. **Backend FastAPI:**
+   ```bash
+   cd backend
+   python3 -m venv .venv
+   source .venv/bin/activate   # En Windows PowerShell: .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload --port 8000
+   ```
+   *(Para activar transacciones reales en Stellar Testnet, define `RENOVA_MODE=testnet`, ejecuta `python -m app.services.escrow` una sola vez para desplegar/cargar el contrato y levanta `uvicorn` con `RENOVA_MODE=testnet`.)*
+3. **Frontend Vite:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-1. En una instalación nueva, abre **Ingresar → Organización → Artesanas del Totumo Sostenible** con su código. Está en 2/3. En **Copiloto IA** observa el bloqueo. Completa el módulo restante con un resumen ficticio y solicita el sello. También puedes empezar en **Registrar una organización de prueba** y completar los tres módulos.
-2. Sal e ingresa como **Fundación**. En **Sellos Renova**, emite el sello para ese colectivo. También hay una organización de ejemplo con solicitud pendiente, Guardianes del Manglar.
-3. Ingresa de nuevo como la organización certificada. En **Copiloto IA** escribe una necesidad ficticia y fija la meta en `1000000`. Genera el borrador, revisa los tres importes (500.000, 250.000 y 250.000 COP con las reglas locales) y confirma la publicación.
-4. Abre **Donar**. Elige la campaña recién creada. La campaña precargada de Tambores Verdes ya está cubierta. Registra `1000000` como aporte de prueba, observa el folio y cierra el comprobante. Puedes dividir el total entre dos aportes sin superar la meta.
-5. Como organización, abre **Evidencias**, elige el primer hito y usa el monto del hito. Adjunta un PDF, PNG o JPG ficticio, hasta 2 MiB. En modo local se pueden usar solo metadatos y se identifica ese caso. En Testnet se exige archivo. No adjuntes fotografías de personas, identificaciones ni datos privados.
-6. En **Fundación → Auditoría de Hitos** revisa el soporte y el informe. Prueba **Solicitar corrección**, vuelve a enviar la evidencia con el perfil de organización y aprueba como fundación. La IA no autoriza desembolsos.
-7. En **Transparencia** comprueba el primer saldo de 500.000 COP pendientes. Repite los otros dos hitos para dejar saldo cero. Si usas dos pestañas, pulsa **Actualizar datos** al cambiar de perfil.
+---
 
-## Dos modos de ejecución
+## 4. Verificación Automatizada (QA)
 
-| Modo | Qué se guarda | Qué puedes demostrar |
-| --- | --- | --- |
-| `local` por defecto | PostgreSQL y referencias que empiezan por `demo_` | Recorrido completo, sin publicación en blockchain. |
-| `testnet` opcional | PostgreSQL, contrato Soroban y transacciones de prueba | Solo después del despliegue, comprueba el hash de cada operación en Stellar Testnet. |
+```bash
+# Backend (IA, Anti-PII, RAG, Flujo completo, Permisos, Horizon y Soroban)
+cd backend && PYTHONPATH=. pytest -v
 
-Los registros precargados son locales. No los presentes como transacciones de red. [La guía de Testnet](docs/HU-10.md) explica cómo desplegar el WASM incluido, cómo comprobar una transacción y qué hacer si la red tarda en confirmar. El entorno local y el contrato se probaron por separado. **Queda validar el despliegue y el recorrido completo en la red pública de pruebas antes del video.**
-
-## Arquitectura y alcance
-
-- React, Vite y TypeScript en `frontend/` envían las operaciones a FastAPI. Si la API falla, los ejemplos precargados son de solo lectura y no confirman escrituras.
-- FastAPI, Pydantic y psycopg 3 en `backend/`. PostgreSQL 16 guarda los estados, soportes y folios fuera de cadena. [HU-04](docs/HU-04.md) y [HU-05](docs/HU-05.md) documentan contratos y permisos.
-- [Contrato Rust](contracts/renova/src/lib.rs) con destino limitado a Testnet. El laboratorio usa tres cuentas desechables, un receptor de prueba común y XLM sin valor real. Los equivalentes en USDC son ilustrativos. La wallet opcional del encabezado no firma las operaciones de este laboratorio.
-- La verificación previa de donantes se presupone para el ejercicio. El sistema no valida identidad legal, no certifica el contenido de una factura y no está preparado para dinero real ni despliegue público con información personal.
-- [Enunciado del reto](RETO.md) · [Backlog](docs/BACKLOG_HU.md) · [Detalle técnico original](docs/DOCUMENTO_TECNICO_ES.md).
-
-## Verificación
-
-```powershell
-docker compose exec backend python -m pytest -q
-docker compose exec frontend npm run build
+# Frontend (TypeScript strict + Vite production bundle)
+cd frontend && npm run build
 ```
 
-Ejecuta las pruebas en una base de demostración inicializada con los datos de ejemplo. Las pruebas del flujo revierten sus cambios y pueden avanzar las secuencias de PostgreSQL. El contrato se prueba con `cargo test --locked` dentro de `contracts/renova`. Los pasos para reconstruir el WASM aparecen en [HU-10](docs/HU-10.md).
+---
+
+## 5. Documentación de Referencia
+
+- [RETO.md](RETO.md) — Enunciado del reto y rúbrica.
+- [docs/DOCUMENTO_TECNICO_ES.md](docs/DOCUMENTO_TECNICO_ES.md) — Arquitectura, roles, modelo PostgreSQL y contratos REST.
+- [docs/MEJORAS_ENTREGA_FINAL.md](docs/MEJORAS_ENTREGA_FINAL.md) — Plan de endurecimiento para la entrega final.
+- [backend/README.md](backend/README.md) — Guía técnica del backend.

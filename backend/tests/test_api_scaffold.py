@@ -68,3 +68,15 @@ def test_rag_documents_endpoint_returns_five_base_regulations() -> None:
     slugs = {d["slug"] for d in docs}
     assert "dian-donaciones-esal" in slugs
     assert "habeas-data-menores-ley-1581" in slugs
+
+
+def test_public_endpoints_never_leak_internal_fields_or_pii() -> None:
+    public_orgs = client.get("/api/orgs?public=true").json()
+    for org in public_orgs:
+        assert "has_rut" not in org
+        assert "has_chamber_commerce" not in org
+
+    transparency = client.get("/api/transparency").json()
+    serialized = str(transparency)
+    assert "has_rut" not in serialized
+    assert "@" not in serialized
