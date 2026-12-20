@@ -108,3 +108,14 @@ export async function uploadRegulationApi(doc: RegulationDocument): Promise<Regu
     body: JSON.stringify(doc),
   });
 }
+
+export interface HorizonVerifyResult {
+  network: string;
+  successful: boolean;
+}
+
+export async function verifyStellarTxApi(txHash: string): Promise<HorizonVerifyResult> {
+  return requestJson<HorizonVerifyResult>(
+    `/api/stellar/transactions/${encodeURIComponent(txHash.trim())}`,
+  );
+}

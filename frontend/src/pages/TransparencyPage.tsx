@@ -4,11 +4,13 @@ import {
   ExternalLink,
   FileSearch,
   Lock,
+  Radio,
   ShieldAlert,
   ShieldCheck,
   UploadCloud,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { verifyStellarTxApi } from "../lib/api";
 import {
   computeFileSha256,
   formatCOP,
@@ -35,6 +37,32 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
     milestone: Milestone;
   } | null>(null);
   const verifyInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Verificador en vivo contra Stellar Horizon Testnet
+  const [horizonHashInput, setHorizonHashInput] = useState("");
+  const [horizonStatus, setHorizonStatus] = useState<{
+    loading: boolean;
+    txHash?: string;
+    successful?: boolean;
+    error?: string;
+  }>({ loading: false });
+
+  async function handleVerifyHorizon(txHash: string) {
+    const clean = txHash.trim();
+    if (!clean) return;
+    setHorizonHashInput(clean);
+    setHorizonStatus({ loading: true, txHash: clean });
+    try {
+      const res = await verifyStellarTxApi(clean);
+      setHorizonStatus({ loading: false, txHash: clean, successful: res.successful });
+    } catch (err) {
+      setHorizonStatus({
+        loading: false,
+        txHash: clean,
+        error: err instanceof Error ? err.message : "No fue posible consultar Horizon Testnet.",
+      });
+    }
+  }
 
   const totalDonated = campaigns.reduce((acc, c) => acc + c.total_donated_cop, 0);
   const totalReleased = campaigns.reduce((acc, c) => acc + c.total_released_cop, 0);
@@ -99,62 +127,127 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
         </div>
       </div>
 
-      {/* Verificador interactivo de integridad SHA-256 */}
-      <section className="rounded-2xl border border-[#E4EBE1] bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[#112118]">
-              <FileSearch className="h-4 w-4 text-[#245A41]" />
-              Verificador Público de Integridad (SHA-256)
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#4A5E52]">
-              ¿Tienes copia de una factura o soporte? Arrástralo aquí: calculamos su huella criptográfica
-              en tu navegador (sin subir el archivo) y comprobamos si coincide con un hito registrado en cadena.
-            </p>
+      {/* Verificador interactivo de integridad SHA-256 + Verificador Horizon Testnet */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-[#E4EBE1] bg-white p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-md">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-[#112118]">
+                <FileSearch className="h-4 w-4 text-[#245A41]" />
+                Verificador de Facturas (SHA-256)
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#4A5E52]">
+                Selecciona una factura o soporte local: calculamos su huella en tu navegador y comprobamos
+                si coincide con un hito registrado en cadena.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => verifyInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#143326]/20 bg-[#F9FBF7] px-4 py-2 text-xs font-semibold text-[#143326] hover:bg-[#EDF4EA]"
+            >
+              <UploadCloud className="h-4 w-4" />
+              Verificar archivo
+            </button>
+            <input
+              ref={verifyInputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) => void handleVerifyFile(e.target.files?.[0])}
+              className="hidden"
+            />
           </div>
-          <button
-            type="button"
-            onClick={() => verifyInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#143326]/20 bg-[#F9FBF7] px-4 py-2 text-xs font-semibold text-[#143326] hover:bg-[#EDF4EA]"
-          >
-            <UploadCloud className="h-4 w-4" />
-            Verificar archivo
-          </button>
-          <input
-            ref={verifyInputRef}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
-            onChange={(e) => void handleVerifyFile(e.target.files?.[0])}
-            className="hidden"
-          />
-        </div>
 
-        {verifyHash && (
-          <div
-            className={`mt-4 rounded-xl border p-4 text-xs ${
-              verifyMatch
-                ? "border-[#8CB87E] bg-[#EDF4EA] text-[#143326]"
-                : "border-amber-200 bg-amber-50 text-amber-900"
-            }`}
+          {verifyHash && (
+            <div
+              className={`mt-4 rounded-xl border p-4 text-xs ${
+                verifyMatch
+                  ? "border-[#8CB87E] bg-[#EDF4EA] text-[#143326]"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <p className="flex items-center gap-1.5 font-semibold">
+                {verifyMatch ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 text-[#245A41]" />
+                    Documento auténtico: coincide con “{verifyMatch.milestone.title}” (
+                    {verifyMatch.campaign.organization?.anon_id})
+                  </>
+                ) : (
+                  <>
+                    <ShieldAlert className="h-4 w-4 text-amber-700" />
+                    Sin coincidencia en el libro actual para “{verifyFileName}”.
+                  </>
+                )}
+              </p>
+              <p className="mt-1 break-all font-mono text-[11px] opacity-85">SHA-256: {verifyHash}</p>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-[#E4EBE1] bg-white p-6">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-[#112118]">
+            <Radio className="h-4 w-4 text-[#245A41]" />
+            Verificador en Vivo · Stellar Horizon Testnet
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#4A5E52]">
+            Pega cualquier hash de transacción de 64 caracteres (o haz clic en “Verificar” en la tabla)
+            para consultar directamente el ledger público de Stellar Testnet.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleVerifyHorizon(horizonHashInput);
+            }}
+            className="mt-3 flex gap-2"
           >
-            <p className="flex items-center gap-1.5 font-semibold">
-              {verifyMatch ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4 text-[#245A41]" />
-                  Documento auténtico: coincide exactamente con “{verifyMatch.milestone.title}” (
-                  {verifyMatch.campaign.organization?.anon_id})
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="h-4 w-4 text-amber-700" />
-                  Sin coincidencia en el libro actual para “{verifyFileName}”.
-                </>
+            <input
+              type="text"
+              value={horizonHashInput}
+              onChange={(e) => setHorizonHashInput(e.target.value)}
+              placeholder="Hash de transacción Stellar (64 hex)..."
+              className="flex-1 rounded-full border border-[#E4EBE1] bg-[#F9FBF7] px-3.5 py-2 font-mono text-xs text-[#112118] focus:border-[#245A41] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={horizonStatus.loading}
+              className="rounded-full bg-[#143326] px-4 py-2 text-xs font-semibold text-white hover:bg-[#245A41] disabled:opacity-50"
+            >
+              {horizonStatus.loading ? "Verificando..." : "Verificar"}
+            </button>
+          </form>
+
+          {horizonStatus.successful !== undefined && (
+            <div
+              className={`mt-3 rounded-xl border p-3 text-xs ${
+                horizonStatus.successful
+                  ? "border-[#8CB87E] bg-[#EDF4EA] text-[#143326]"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <p className="font-semibold">
+                {horizonStatus.successful
+                  ? "Transacción confirmada en vivo en Stellar Testnet (Horizon)."
+                  : "Hash no encontrado o no confirmado en Stellar Testnet."}
+              </p>
+              {horizonStatus.successful && horizonStatus.txHash && (
+                <a
+                  href={stellarExpertTxUrl(horizonStatus.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-[#245A41] underline"
+                >
+                  Abrir en Stellar Expert Testnet
+                  <ExternalLink className="h-3 w-3" />
+                </a>
               )}
-            </p>
-            <p className="mt-1 break-all font-mono text-[11px] opacity-85">SHA-256: {verifyHash}</p>
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+          {horizonStatus.error && (
+            <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs text-red-700">{horizonStatus.error}</p>
+          )}
+        </section>
+      </div>
 
       {/* Libro público de hitos con filtros */}
       <section className="overflow-hidden rounded-2xl border border-[#E4EBE1] bg-white">
@@ -245,15 +338,24 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
                     </td>
                     <td className="px-5 py-3.5">
                       {m.release_tx_hash && /^[a-f0-9]{64}$/.test(m.release_tx_hash) ? (
-                        <a
-                          href={stellarExpertTxUrl(m.release_tx_hash)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-[#245A41] hover:underline"
-                        >
-                          {shortHash(m.release_tx_hash, 8, 6)}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={stellarExpertTxUrl(m.release_tx_hash)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-[#245A41] hover:underline"
+                          >
+                            {shortHash(m.release_tx_hash, 8, 6)}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleVerifyHorizon(m.release_tx_hash!)}
+                            className="rounded-full border border-[#E4EBE1] bg-[#F9FBF7] px-2 py-0.5 text-[10px] font-semibold text-[#143326] hover:bg-[#EDF4EA]"
+                          >
+                            Verificar
+                          </button>
+                        </div>
                       ) : (
                         <span className="text-[#4A5E52]">
                           {m.release_tx_hash ? "Demo local" : "Pendiente de liberación"}
