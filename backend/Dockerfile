@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
+RUN adduser --disabled-password --gecos "" appuser && mkdir -p /var/lib/renova-lab && chown -R appuser:appuser /app /var/lib/renova-lab
 USER appuser
 
 EXPOSE 8000

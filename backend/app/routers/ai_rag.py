@@ -18,6 +18,8 @@ from app.ai.rag import (
     query_regulations,
 )
 from app.core.db import get_db
+from app.core.access import only_foundation
+from app.services.common import safe
 from app.core.errors import ProblemDetailError
 
 router = APIRouter()
@@ -68,12 +70,19 @@ def api_list_regulations(
     return list(by_slug.values())
 
 
-@router.post("/rag/documents", response_model=RegulationDocument, status_code=201)
+@router.post(
+    "/rag/documents",
+    response_model=RegulationDocument,
+    status_code=201,
+    dependencies=[Depends(only_foundation)],
+)
 def api_upload_regulation(
     payload: RegulationCreateRequest,
     conn: psycopg.Connection[dict[str, Any]] = Depends(get_db),
 ) -> RegulationDocument:
     """Permite a la Fundación cargar un nuevo reglamento al RAG compartido."""
+    for text in payload.model_dump().values():
+        safe(text)
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -103,7 +112,7 @@ def api_upload_regulation(
         raise ProblemDetailError(
             status_code=400,
             title="Error al guardar reglamento",
-            detail=f"No se pudo registrar el documento normativo: {exc}",
+            detail="No se pudo registrar el documento normativo.",
         ) from exc
     return RegulationDocument(**row)
 

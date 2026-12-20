@@ -31,3 +31,12 @@ def check_db_health() -> bool:
                 return cur.fetchone() is not None
     except Exception:
         return False
+
+
+def ensure_demo_tables() -> None:
+    # CREAR SOLO LAS DOS TABLAS ADICIONALES SI EL EQUIPO YA TIENE DATOS #
+    from pathlib import Path
+
+    with psycopg.connect(get_settings().database_url, connect_timeout=5) as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(276431, 1)")
+        conn.execute(Path(__file__).with_name("upgrade.sql").read_text(encoding="utf-8"))

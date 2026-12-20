@@ -24,7 +24,7 @@ export interface Organization {
   thematic_line: string;
   ods: string[];
   story: string;
-  leader_role: string;
+  leader_role?: string;
   beneficiaries_count: number;
   has_rut?: boolean;
   has_chamber_commerce?: boolean;
@@ -34,6 +34,7 @@ export interface Organization {
   members: OrgMember[];
   modules: RenovaModule[];
   completed_modules: number;
+  other_mode?: boolean;
 }
 
 export interface EvidenceItem {
@@ -42,6 +43,7 @@ export interface EvidenceItem {
   description: string;
   reported_amount_cop: number;
   file_name: string;
+  has_file?: boolean;
   file_sha256: string;
   pii_clean: boolean;
   pii_warnings: string[];
@@ -68,11 +70,11 @@ export interface Milestone {
 export interface Donation {
   id: number;
   campaign_id: number;
-  donor_alias: string;
-  donor_type: "external" | "foundation";
+  donor_alias?: string;
+  donor_type?: "external" | "foundation";
   amount_cop: number;
   amount_usdc: number;
-  aml_verified: boolean;
+  aml_verified?: boolean;
   tx_hash: string;
   certificate_folio: string;
   created_at?: string;

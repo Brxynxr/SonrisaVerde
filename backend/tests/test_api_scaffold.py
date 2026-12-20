@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = os.getenv(
     "TEST_DATABASE_URL",
-    "postgresql://renova_user:renova_dev_password_change_me@localhost:5432/sonrisaverde",
+    os.getenv(
+        "DATABASE_URL",
+        "postgresql://renova_user:renova_dev_password_change_me@localhost:5432/sonrisaverde",
+    ),
 )
 
 from app.core.config import get_settings  # noqa: E402
@@ -16,6 +19,9 @@ from app.core.config import get_settings  # noqa: E402
 get_settings.cache_clear()
 
 from app.main import app  # noqa: E402
+from app.core.db import ensure_demo_tables
+
+ensure_demo_tables()
 
 client = TestClient(app)
 

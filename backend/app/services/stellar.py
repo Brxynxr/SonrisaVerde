@@ -13,6 +13,7 @@ HORIZON_TESTNET_URL = "https://horizon-testnet.stellar.org"
 
 # FUNCION PARA VERIFICAR TRANSACCIONES DE PRUEBA #
 
+
 def verify_testnet_tx(tx_hash: str) -> bool:
 
     # NORMALIZAR HASH #
@@ -29,7 +30,6 @@ def verify_testnet_tx(tx_hash: str) -> bool:
     url = f"{HORIZON_TESTNET_URL}/transactions/{tx_hash}"
 
     try:
-
         # CONSULTAR TRANSACCION #
 
         response = httpx.get(url, timeout=10.0)
@@ -46,16 +46,14 @@ def verify_testnet_tx(tx_hash: str) -> bool:
         # OBTENER INFORMACION #
 
         transaction = response.json()
+        if not isinstance(transaction, dict):
+            raise ValueError("Respuesta no válida de Horizon")
 
         # VALIDAR RESULTADO DE LA TRANSACCION #
 
-        return (
-            transaction.get("hash") == tx_hash
-            and transaction.get("successful") is True
-        )
+        return transaction.get("hash") == tx_hash and transaction.get("successful") is True
 
     except (httpx.HTTPError, ValueError) as error:
-
         raise ProblemDetailError(
             status_code=503,
             title="Error en Stellar Testnet",

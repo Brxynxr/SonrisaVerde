@@ -17,11 +17,10 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-[#132219]">
-            Tablero Público de Transparencia
-          </h1>
+          <h1 className="text-xl font-semibold text-[#132219]">Tablero Público de Transparencia</h1>
           <p className="text-sm text-[#4B5D52]">
-            Auditoría abierta en tiempo real: cuánto entró, cuánto sigue en escrow, cuánto se liberó y con qué huella SHA-256 en Stellar Testnet.
+            Consulta los aportes, las liberaciones y la huella de cada soporte. Solo se muestran las
+            campañas del modo actual.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8CB87E] bg-[#EEF4EB] px-3 py-1 text-xs font-medium text-[#1B4332]">
@@ -46,7 +45,7 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
         </div>
         <div className="rounded-xl border border-[#E3E9DF] bg-white p-5">
           <p className="text-xl font-bold tabular-nums text-[#1B4332]">{activeSellos}</p>
-          <p className="mt-0.5 text-xs text-[#4B5D52]">Sellos Renova verificables</p>
+          <p className="mt-0.5 text-xs text-[#4B5D52]">Sellos Renova activos</p>
         </div>
       </div>
 
@@ -66,7 +65,7 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
                 <th className="px-5 py-3 font-semibold">Monto</th>
                 <th className="px-5 py-3 font-semibold">Estado</th>
                 <th className="px-5 py-3 font-semibold">Hash Evidencia SHA-256</th>
-                <th className="px-5 py-3 font-semibold">Verificación Stellar</th>
+                <th className="px-5 py-3 font-semibold">Referencia de liberación</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E3E9DF]">
@@ -94,15 +93,17 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
                           <Lock className="h-3 w-3" />
-                          En Escrow
+                          {m.status === "changes_requested" ? "Corrección solicitada" : "En Escrow"}
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-[11px] text-[#4B5D52]">
-                      {shortHash(m.evidence_sha256, 10, 8)}
+                      <span className="block max-w-44 break-all">
+                        {m.evidence_sha256 || "Pendiente"}
+                      </span>
                     </td>
                     <td className="px-5 py-3.5">
-                      {m.release_tx_hash ? (
+                      {m.release_tx_hash && /^[a-f0-9]{64}$/.test(m.release_tx_hash) ? (
                         <a
                           href={stellarExpertTxUrl(m.release_tx_hash)}
                           target="_blank"
@@ -113,11 +114,13 @@ export function TransparencyPage({ orgs, campaigns }: TransparencyPageProps) {
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       ) : (
-                        <span className="text-[#4B5D52]">Pendiente de liberación</span>
+                        <span className="text-[#4B5D52]">
+                          {m.release_tx_hash ? "Demo local" : "Pendiente de liberación"}
+                        </span>
                       )}
                     </td>
                   </tr>
-                ))
+                )),
               )}
             </tbody>
           </table>

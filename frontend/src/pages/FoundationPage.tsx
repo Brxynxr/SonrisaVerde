@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { RagAssistant } from "../components/RagAssistant";
-import { uploadRegulationApi } from "../lib/api";
+import { downloadSupport, uploadRegulationApi } from "../lib/api";
 import { formatCOP, shortHash, stellarExpertTxUrl } from "../lib/format";
 import type { Campaign, Organization, RegulationDocument } from "../lib/types";
 
@@ -18,10 +18,10 @@ interface FoundationPageProps {
   orgs: Organization[];
   campaigns: Campaign[];
   regulations: RegulationDocument[];
-  onIssueSello: (orgId: number) => void;
-  onRevokeSello: (orgId: number) => void;
-  onApproveMilestone: (milestoneId: number) => void;
-  onRequestChanges: (milestoneId: number, notes: string) => void;
+  onIssueSello: (orgId: number) => Promise<unknown>;
+  onRevokeSello: (orgId: number) => Promise<unknown>;
+  onApproveMilestone: (milestoneId: number, notes?: string) => Promise<unknown>;
+  onRequestChanges: (milestoneId: number, notes: string) => Promise<unknown>;
   onAddRegulation: (doc: RegulationDocument) => void;
 }
 
@@ -39,6 +39,7 @@ export function FoundationPage({
 }: FoundationPageProps) {
   const [activeTab, setActiveTab] = useState<FoundationTab>("audit");
   const [notice, setNotice] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<number, string>>({});
   const [regTitle, setRegTitle] = useState("");
   const [regCategory, setRegCategory] = useState("DIAN y Tributario");
   const [regSource, setRegSource] = useState("Circular Interna Reciclando Sonrisas 2026");
@@ -51,7 +52,7 @@ export function FoundationPage({
   const pendingMilestones = campaigns.flatMap((c) =>
     c.milestones
       .filter((m) => m.status === "evidence_submitted")
-      .map((m) => ({ campaign: c, milestone: m }))
+      .map((m) => ({ campaign: c, milestone: m })),
   );
 
   async function handleAddRegulation(e: React.FormEvent) {
@@ -63,13 +64,19 @@ export function FoundationPage({
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 60);
-    const saved = await uploadRegulationApi({
-      slug,
-      title: regTitle.trim(),
-      category: regCategory,
-      source_label: regSource.trim(),
-      content: regContent.trim(),
-    });
+    let saved: RegulationDocument;
+    try {
+      saved = await uploadRegulationApi({
+        slug,
+        title: regTitle.trim(),
+        category: regCategory,
+        source_label: regSource.trim(),
+        content: regContent.trim(),
+      });
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "No se guardó el reglamento.");
+      return;
+    }
     onAddRegulation(saved);
     setRegTitle("");
     setRegContent("");
@@ -84,7 +91,8 @@ export function FoundationPage({
           Panel Fundación Reciclando Sonrisas
         </h1>
         <p className="mt-0.5 text-sm text-[#4A5E52]">
-          Habilitación de Sellos Renova on-chain, auditoría de evidencias asistida por IA y reglamentos compartidos.
+          Habilitación de Sellos Renova on-chain, auditoría de evidencias asistida por IA y reglamentos
+          compartidos.
         </p>
       </div>
 
@@ -103,7 +111,9 @@ export function FoundationPage({
           <p className="mt-0.5 text-xs text-[#4A5E52]">Protegido en Escrow</p>
         </div>
         <div className="rounded-2xl border border-[#E4EBE1] bg-white p-5">
-          <p className="text-xl font-semibold tabular-nums text-[#245A41]">{formatCOP(totalReleased)}</p>
+          <p className="text-xl font-semibold tabular-nums text-[#245A41]">
+            {formatCOP(totalReleased)}
+          </p>
           <p className="mt-0.5 text-xs text-[#4A5E52]">Liberado con evidencia</p>
         </div>
       </div>
@@ -162,7 +172,7 @@ export function FoundationPage({
               Evidencias pendientes de aprobación humana
             </h2>
             <p className="text-xs text-[#4A5E52]">
-              El Auditor IA valida monto, soporte DIAN y filtro Anti-PII, pero solo Reciclando Sonrisas libera fondos en Stellar.
+              El auditor compara los datos declarados. Revisa el soporte antes de decidir.
             </p>
           </div>
 
@@ -196,7 +206,21 @@ export function FoundationPage({
                         <div className="space-y-1.5 rounded-xl border border-[#E4EBE1] bg-white p-4 text-xs">
                           <p className="font-semibold text-[#112118]">Soporte cargado</p>
                           <p className="text-[#4A5E52]">{latestEv.description}</p>
-                          <p className="font-mono text-[11px] text-[#4A5E52]">Archivo: {latestEv.file_name}</p>
+                          <p className="font-mono text-[11px] text-[#4A5E52]">
+                            {latestEv.has_file ? "Archivo" : "Metadatos"}: {latestEv.file_name}
+                          </p>
+                          {latestEv.has_file && (
+                            <button
+                              className="font-semibold underline"
+                              onClick={() =>
+                                downloadSupport(latestEv.id, latestEv.file_name).catch((err) =>
+                                  setNotice(err.message),
+                                )
+                              }
+                            >
+                              Descargar soporte
+                            </button>
+                          )}
                           <p className="break-all font-mono text-[11px] text-[#245A41]">
                             SHA-256: {latestEv.file_sha256}
                           </p>
@@ -212,7 +236,9 @@ export function FoundationPage({
                                   : "bg-amber-50 text-amber-800"
                               }`}
                             >
-                              {latestEv.ai_recommendation === "approve" ? "Sugiere aprobar" : "Revisar / Corregir"}
+                              {latestEv.ai_recommendation === "approve"
+                                ? "Sugiere aprobar"
+                                : "Revisar / Corregir"}
                             </span>
                           </div>
                           <p className="text-[#4A5E52]">{latestEv.ai_notes}</p>
@@ -233,14 +259,29 @@ export function FoundationPage({
                       </div>
                     )}
 
+                    <label className="block text-xs text-[#4A5E52]">
+                      Observación para la organización
+                      <input
+                        value={notes[milestone.id] ?? ""}
+                        placeholder="Explica el cambio que necesitas antes de aprobar"
+                        onChange={(e) => setNotes({ ...notes, [milestone.id]: e.target.value })}
+                        maxLength={600}
+                        className="mt-1 w-full rounded-lg border border-[#d1ddd0] bg-white p-2 text-sm"
+                      />
+                    </label>
                     <div className="flex flex-wrap justify-end gap-2 border-t border-[#E4EBE1] pt-3">
                       <button
                         type="button"
-                        onClick={() => {
-                          onRequestChanges(
-                            milestone.id,
-                            "Por favor adjuntar factura electrónica con NIT del proveedor visible."
-                          );
+                        onClick={async () => {
+                          setNotice(null);
+                          if (
+                            !(await onRequestChanges(
+                              milestone.id,
+                              notes[milestone.id]?.trim() ||
+                                "Ajusta el monto o adjunta un soporte ficticio legible que corresponda al hito.",
+                            ))
+                          )
+                            return;
                           setNotice(`Se solicitó corrección para ${milestone.title}.`);
                         }}
                         className="rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-medium text-amber-900 hover:bg-amber-50"
@@ -249,11 +290,16 @@ export function FoundationPage({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onApproveMilestone(milestone.id);
-                          setNotice(
-                            `Hito aprobado y liberado (${formatCOP(milestone.amount_cop)}) en Stellar Testnet.`
-                          );
+                        onClick={async () => {
+                          setNotice(null);
+                          if (
+                            !(await onApproveMilestone(
+                              milestone.id,
+                              notes[milestone.id]?.trim() || undefined,
+                            ))
+                          )
+                            return;
+                          setNotice(`Hito aprobado y liberado (${formatCOP(milestone.amount_cop)}).`);
                         }}
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-5 py-2 text-xs font-semibold text-white hover:bg-[#245A41]"
                       >
@@ -274,10 +320,11 @@ export function FoundationPage({
         <section className="space-y-4 rounded-2xl border border-[#E4EBE1] bg-white p-6">
           <div>
             <h2 className="text-lg font-semibold text-[#112118]">
-              Emisión y revocación de Sello Renova (Stellar Testnet)
+              Emisión y revocación del Sello Renova
             </h2>
             <p className="text-xs text-[#4A5E52]">
-              Solo el identificador anónimo (<span className="font-mono">RENOVA-ORG-XXX</span>) va a blockchain; RUT y Cámara de Comercio permanecen off-chain.
+              Solo el identificador anónimo (<span className="font-mono">RENOVA-ORG-XXX</span>) va a
+              blockchain; RUT y Cámara de Comercio permanecen off-chain.
             </p>
           </div>
 
@@ -295,7 +342,7 @@ export function FoundationPage({
                     <strong>{o.has_rut ? "Verificado" : "Pendiente"}</strong> · Cámara:{" "}
                     <strong>{o.has_chamber_commerce ? "Verificada" : "En trámite"}</strong>
                   </p>
-                  {o.sello_tx_hash && (
+                  {o.sello_tx_hash && /^[a-f0-9]{64}$/.test(o.sello_tx_hash) && (
                     <a
                       href={stellarExpertTxUrl(o.sello_tx_hash)}
                       target="_blank"
@@ -312,9 +359,10 @@ export function FoundationPage({
                   {o.sello_status === "pending" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        onIssueSello(o.id);
-                        setNotice(`Sello Renova emitido en Stellar Testnet para ${o.name}.`);
+                      onClick={async () => {
+                        setNotice(null);
+                        if (!(await onIssueSello(o.id))) return;
+                        setNotice(`Sello Renova emitido para ${o.name}.`);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-4 py-2 text-xs font-semibold text-white hover:bg-[#245A41]"
                     >
@@ -330,8 +378,9 @@ export function FoundationPage({
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          onRevokeSello(o.id);
+                        onClick={async () => {
+                          setNotice(null);
+                          if (!(await onRevokeSello(o.id))) return;
                           setNotice(`Sello Renova revocado para ${o.name}.`);
                         }}
                         className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
@@ -346,16 +395,7 @@ export function FoundationPage({
                     </span>
                   )}
                   {o.sello_status === "revoked" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onIssueSello(o.id);
-                        setNotice(`Sello Renova reactivado para ${o.name}.`);
-                      }}
-                      className="rounded-full border border-[#E4EBE1] px-3.5 py-1.5 text-xs font-medium text-[#143326] hover:bg-[#EDF4EA]"
-                    >
-                      Reactivar Sello
-                    </button>
+                    <span className="text-xs text-amber-800">Revocado · Esperando nueva solicitud</span>
                   )}
                 </div>
               </div>

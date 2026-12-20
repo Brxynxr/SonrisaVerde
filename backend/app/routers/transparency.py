@@ -8,6 +8,7 @@ import psycopg
 from fastapi import APIRouter, Depends
 
 from app.core.db import get_db
+from app.services import escrow
 
 router = APIRouter()
 
@@ -16,18 +17,27 @@ router = APIRouter()
 def get_public_transparency(
     conn: psycopg.Connection[dict[str, Any]] = Depends(get_db),
 ) -> dict[str, Any]:
-    """Retorna métricas agregadas y movimientos públicos verificables en Stellar Testnet (cero PII)."""
+    """Retorna métricas públicas del entorno seleccionado."""
     with conn.cursor() as cur:
         cur.execute("SELECT COUNT(*) AS total FROM organizations")
         total_orgs = cur.fetchone()["total"]
-        cur.execute("SELECT COUNT(*) AS total FROM organizations WHERE sello_status = 'active'")
-        active_sellos = cur.fetchone()["total"]
-        cur.execute("SELECT COALESCE(SUM(amount_cop), 0)::BIGINT AS total FROM donations")
-        total_donated_cop = int(cur.fetchone()["total"])
+        # MOSTRAR SOLO LOS APORTES DEL MODO SELECCIONADO #
+        local = escrow.mode() == "local"
         cur.execute(
-            "SELECT COALESCE(SUM(amount_cop), 0)::BIGINT AS total FROM milestones WHERE status = 'released'"
+            """
+            SELECT COUNT(*) AS total FROM organizations WHERE sello_status='active'
+            AND (left(sello_tx_hash,5)='demo_')=%s
+        """,
+            (local,),
         )
-        total_released_cop = int(cur.fetchone()["total"])
+        active_sellos = cur.fetchone()["total"]
+        cur.execute("SELECT id, escrow_contract_id FROM campaigns")
+        ids = [r["id"] for r in cur.fetchall() if escrow.matches_mode(r["escrow_contract_id"])]
+        cur.execute(
+            "SELECT COALESCE(SUM(amount_cop),0) AS total FROM donations WHERE campaign_id=ANY(%s)",
+            (ids,),
+        )
+        total_donated_cop = int(cur.fetchone()["total"])
         cur.execute(
             """
             SELECT
@@ -45,12 +55,16 @@ def get_public_transparency(
             FROM milestones m
             JOIN campaigns c ON c.id = m.campaign_id
             JOIN organizations o ON o.id = c.org_id
+            WHERE c.id=ANY(%s)
             ORDER BY m.id ASC
-            """
+            """,
+            (ids,),
         )
         milestones = cur.fetchall()
+        total_released_cop = sum(row["amount_cop"] for row in milestones if row["status"] == "released")
 
     return {
+        "mode": escrow.mode(),
         "total_organizations": total_orgs,
         "active_sellos_renova": active_sellos,
         "total_donated_cop": total_donated_cop,

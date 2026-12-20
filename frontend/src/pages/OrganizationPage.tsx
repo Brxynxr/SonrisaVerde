@@ -4,36 +4,36 @@ import {
   BookOpen,
   CheckCircle2,
   FileCheck2,
-  FileText,
   Lock,
-  ShieldCheck,
   Sparkles,
   Sprout,
   Upload,
-  UploadCloud,
   Users,
-  X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { RagAssistant } from "../components/RagAssistant";
-import { auditEvidenceApi, formulateCampaignAi, type EvidenceAuditApiResponse } from "../lib/api";
-import { computeFileSha256, formatCOP, formatFileSize, formatUSDC } from "../lib/format";
+import { formulateCampaignAi } from "../lib/api";
+import { formatCOP, formatUSDC } from "../lib/format";
 import type { Campaign, CampaignDraftResponse, Organization } from "../lib/types";
 
 interface OrganizationPageProps {
   orgs: Organization[];
   campaigns: Campaign[];
   initialOrgId?: number;
-  onCompleteModule: (orgId: number, moduleKey: "portfolio" | "projects" | "finance", summary: string) => void;
-  onRequestSello: (orgId: number) => void;
-  onPublishCampaign: (orgId: number, draft: CampaignDraftResponse) => void;
+  onCompleteModule: (
+    orgId: number,
+    moduleKey: "portfolio" | "projects" | "finance",
+    summary: string,
+  ) => Promise<unknown>;
+  onRequestSello: (orgId: number) => Promise<unknown>;
+  onPublishCampaign: (orgId: number, draft: CampaignDraftResponse) => Promise<unknown>;
   onSubmitEvidence: (
     milestoneId: number,
     fileName: string,
     amountCop: number,
     description: string,
-    audit?: EvidenceAuditApiResponse
-  ) => void;
+    data?: string,
+  ) => Promise<unknown>;
 }
 
 type OrgTab = "renova" | "copilot" | "evidences" | "rag";
@@ -62,62 +62,28 @@ export function OrganizationPage({
   onPublishCampaign,
   onSubmitEvidence,
 }: OrganizationPageProps) {
-  const [selectedOrgId, setSelectedOrgId] = useState<number>(initialOrgId ?? orgs[0]?.id ?? 1);
+  const selectedOrgId = initialOrgId ?? orgs[0]?.id;
   const [activeTab, setActiveTab] = useState<OrgTab>("renova");
 
   const org = orgs.find((o) => o.id === selectedOrgId) ?? orgs[0];
   const orgCampaigns = campaigns.filter((c) => c.org_id === org?.id);
 
   const [needText, setNeedText] = useState(
-    "Necesitamos construir un vivero comunitario de mangle rojo con señalización ecológica y jornada de siembra participativa."
+    "Necesitamos construir un vivero comunitario de mangle rojo con señalización ecológica y jornada de siembra participativa.",
   );
   const [goalCop, setGoalCop] = useState(1600000);
   const [draft, setDraft] = useState<CampaignDraftResponse | null>(null);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
+  const [summaries, setSummaries] = useState<Record<string, string>>({});
   const [evMilestoneId, setEvMilestoneId] = useState<number | null>(null);
   const [evFileName, setEvFileName] = useState("factura_fe9201_jornada.pdf");
-  const [evFileSize, setEvFileSize] = useState<number | null>(null);
-  const [evFileSha256, setEvFileSha256] = useState<string | null>(null);
-  const [evPreviewUrl, setEvPreviewUrl] = useState<string | null>(null);
-  const [evDragActive, setEvDragActive] = useState(false);
-  const [evError, setEvError] = useState<string | null>(null);
-  const [evSubmitting, setEvSubmitting] = useState(false);
+  const [fileContent, setFileContent] = useState<string>();
   const [evAmount, setEvAmount] = useState(250000);
   const [evDesc, setEvDesc] = useState(
-    "Factura electrónica de logística y pesaje de 180 kg de residuos aprovechables en jornada comunitaria (sin rostros de menores)."
+    "Factura electrónica de logística y pesaje de 180 kg de residuos aprovechables en jornada comunitaria (sin personas identificables).",
   );
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  async function handlePickedFile(file: File | undefined) {
-    if (!file) return;
-    setEvError(null);
-    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-    if (!allowed.includes(file.type)) {
-      setEvError("Formato no permitido. Sube un archivo PDF, JPG, PNG o WEBP.");
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setEvError("El archivo supera el límite de 10 MB.");
-      return;
-    }
-    setEvFileName(file.name);
-    setEvFileSize(file.size);
-    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
-    setEvPreviewUrl(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
-    const sha = await computeFileSha256(file);
-    setEvFileSha256(sha);
-  }
-
-  function clearPickedFile() {
-    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
-    setEvPreviewUrl(null);
-    setEvFileSize(null);
-    setEvFileSha256(null);
-    setEvError(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
 
   if (!org) return null;
 
@@ -133,6 +99,8 @@ export function OrganizationPage({
         milestones_count: 3,
       });
       setDraft(result);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "No se logró generar el borrador.");
     } finally {
       setCopilotLoading(false);
     }
@@ -151,31 +119,10 @@ export function OrganizationPage({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4EBE1] pb-5">
         <div>
           <p className="font-mono text-xs font-medium text-[#245A41]">{org.anon_id}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#112118]">
-            {org.name}
-          </h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#112118]">{org.name}</h1>
           <p className="mt-0.5 text-sm text-[#4A5E52]">
             {org.municipality} · {org.thematic_line} · {org.completed_modules}/3 módulos RENOVA
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-[#4A5E52]">Cambiar escenario:</label>
-          <select
-            value={org.id}
-            onChange={(e) => {
-              setSelectedOrgId(Number(e.target.value));
-              setDraft(null);
-              setStatusNotice(null);
-            }}
-            className="rounded-full border border-[#E4EBE1] bg-white px-4 py-2 text-xs font-medium text-[#112118] focus:border-[#245A41] focus:outline-none"
-          >
-            {orgs.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name} ({o.completed_modules}/3 · Sello: {o.sello_status})
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -219,16 +166,18 @@ export function OrganizationPage({
                   org.sello_status === "active"
                     ? "bg-[#EDF4EA] text-[#143326]"
                     : org.sello_status === "pending"
-                    ? "bg-amber-50 text-amber-800"
-                    : "bg-slate-100 text-slate-700"
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-slate-100 text-slate-700"
                 }`}
               >
                 Sello:{" "}
                 {org.sello_status === "active"
                   ? "Activo"
                   : org.sello_status === "pending"
-                  ? "Pendiente"
-                  : "Sin sello"}
+                    ? "Pendiente"
+                    : org.sello_status === "revoked"
+                      ? "Revocado"
+                      : "Sin sello"}
               </span>
             </div>
 
@@ -266,7 +215,7 @@ export function OrganizationPage({
               <div>
                 <h2 className="text-base font-semibold text-[#112118]">Ruta de 3 Módulos RENOVA</h2>
                 <p className="text-xs text-[#4A5E52]">
-                  Completa los 3 módulos obligatorios para solicitar el Sello Renova en Stellar.
+                  Completa los tres módulos para solicitar el Sello Renova.
                 </p>
               </div>
               <span className="font-mono text-sm font-semibold text-[#143326]">
@@ -302,27 +251,49 @@ export function OrganizationPage({
                       )}
                     </div>
                     {!mod.completed && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onCompleteModule(
-                            org.id,
-                            mod.module_key,
-                            "Tablero financiero y protocolo de facturas DIAN sin datos de menores completado."
-                          );
-                          setStatusNotice("Módulo 3 completado. Ya puedes solicitar tu Sello Renova.");
-                        }}
-                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
-                      >
-                        Completar módulo
-                      </button>
+                      <div className="w-full space-y-2">
+                        <label className="block text-xs text-[#4A5E52]">
+                          Resumen del entregable
+                          <textarea
+                            rows={2}
+                            maxLength={600}
+                            className="mt-1 block w-full rounded-lg border border-[#d1ddd0] p-2 text-sm"
+                            value={summaries[mod.module_key] ?? info.desc}
+                            onChange={(e) =>
+                              setSummaries({ ...summaries, [mod.module_key]: e.target.value })
+                            }
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setStatusNotice(null);
+                            if (
+                              !(await onCompleteModule(
+                                org.id,
+                                mod.module_key,
+                                summaries[mod.module_key] ?? info.desc,
+                              ))
+                            )
+                              return;
+                            setStatusNotice(
+                              org.completed_modules === 2
+                                ? "Módulos completos. Ya puedes solicitar tu Sello Renova."
+                                : "Módulo completado.",
+                            );
+                          }}
+                          className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
+                        >
+                          Completar módulo
+                        </button>
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
 
-            {org.sello_status === "none" && (
+            {(org.sello_status === "none" || org.sello_status === "revoked") && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EDF4EA] p-4">
                 <p className="text-xs text-[#143326]">
                   {org.completed_modules === 3
@@ -332,8 +303,9 @@ export function OrganizationPage({
                 <button
                   type="button"
                   disabled={org.completed_modules < 3}
-                  onClick={() => {
-                    onRequestSello(org.id);
+                  onClick={async () => {
+                    setStatusNotice(null);
+                    if (!(await onRequestSello(org.id))) return;
                     setStatusNotice("Solicitud enviada a Fundación Reciclando Sonrisas.");
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-4 py-2 text-xs font-semibold text-white hover:bg-[#245A41] disabled:opacity-40"
@@ -357,7 +329,8 @@ export function OrganizationPage({
                 Copiloto IA de Formulación de Campañas
               </h2>
               <p className="mt-0.5 text-xs text-[#4A5E52]">
-                Describe tu necesidad en tus palabras: el Copiloto aplica Anti-PII y cuadra los hitos al peso exacto.
+                Describe tu necesidad en tus palabras: el Copiloto aplica Anti-PII y cuadra los hitos al
+                peso exacto.
               </p>
             </div>
             {org.sello_status !== "active" && (
@@ -370,15 +343,17 @@ export function OrganizationPage({
 
           {org.sello_status !== "active" ? (
             <div className="mt-5 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-6 text-sm text-amber-900">
-              <strong>{org.name}</strong> aún no cuenta con un <strong>Sello Renova activo</strong>. Completa
-              tus 3 módulos en la pestaña anterior y solicita la habilitación a Reciclando Sonrisas.
+              <strong>{org.name}</strong> aún no cuenta con un <strong>Sello Renova activo</strong>.
+              Completa tus 3 módulos en la pestaña anterior y solicita la habilitación a Reciclando
+              Sonrisas.
             </div>
           ) : (
             <div className="mt-5 space-y-5">
               <div className="grid gap-4 md:grid-cols-12">
                 <div className="md:col-span-8">
                   <label className="text-xs font-medium text-[#4A5E52]">
-                    Necesidad comunitaria (prueba incluir un correo o teléfono para ver el Guardrail Anti-PII)
+                    Necesidad comunitaria (prueba incluir un correo o teléfono para ver el Guardrail
+                    Anti-PII)
                   </label>
                   <textarea
                     rows={3}
@@ -409,7 +384,7 @@ export function OrganizationPage({
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-[#143326] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#245A41] disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
-                    {copilotLoading ? "Estructurando con Groq..." : "Generar borrador con IA"}
+                    {copilotLoading ? "Preparando borrador…" : "Generar borrador con IA"}
                   </button>
                 </div>
               </div>
@@ -441,7 +416,10 @@ export function OrganizationPage({
 
                   <div className="grid gap-3 md:grid-cols-3">
                     {draft.milestones.map((m) => (
-                      <div key={m.order_index} className="rounded-xl border border-[#E4EBE1] bg-white p-4">
+                      <div
+                        key={m.order_index}
+                        className="rounded-xl border border-[#E4EBE1] bg-white p-4"
+                      >
                         <p className="text-xs font-semibold text-[#143326]">{m.title}</p>
                         <p className="mt-1 text-xs text-[#4A5E52]">{m.deliverable}</p>
                         <p className="mt-2 font-mono text-xs font-semibold text-[#112118]">
@@ -454,15 +432,19 @@ export function OrganizationPage({
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4EBE1] pt-3">
                     <p className="font-mono text-xs text-[#143326]">
                       Suma verificada:{" "}
-                      <strong>{formatCOP(draft.milestones.reduce((s, m) => s + m.amount_cop, 0))}</strong>
+                      <strong>
+                        {formatCOP(draft.milestones.reduce((s, m) => s + m.amount_cop, 0))}
+                      </strong>
                     </p>
                     <button
                       type="button"
-                      onClick={() => {
-                        onPublishCampaign(org.id, draft);
+                      disabled={!draft.pii_clean}
+                      onClick={async () => {
+                        setStatusNotice(null);
+                        if (!(await onPublishCampaign(org.id, draft))) return;
                         setDraft(null);
                         setActiveTab("evidences");
-                        setStatusNotice("Campaña publicada con Escrow en Stellar Testnet.");
+                        setStatusNotice("Campaña registrada con el presupuesto por hitos.");
                       }}
                       className="rounded-full bg-[#245A41] px-5 py-2 text-xs font-semibold text-white hover:bg-[#143326]"
                     >
@@ -487,7 +469,10 @@ export function OrganizationPage({
             </p>
           ) : (
             orgCampaigns.map((camp) => (
-              <div key={camp.id} className="space-y-3 rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-5">
+              <div
+                key={camp.id}
+                className="space-y-3 rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-5"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-[#143326]">{camp.title}</h3>
@@ -508,6 +493,11 @@ export function OrganizationPage({
                       <div className="max-w-xl">
                         <p className="text-sm font-medium text-[#112118]">{m.title}</p>
                         <p className="text-xs text-[#4A5E52]">{m.deliverable}</p>
+                        {m.status === "changes_requested" && (
+                          <p className="mt-2 text-xs font-medium text-amber-800">
+                            Corrección solicitada · {m.evidences[0]?.foundation_notes}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="font-mono text-xs font-semibold text-[#112118]">
@@ -518,6 +508,8 @@ export function OrganizationPage({
                             type="button"
                             onClick={() => {
                               setEvMilestoneId(m.id);
+                              setFileContent(undefined);
+                              setEvFileName("factura_demo.pdf");
                               setEvAmount(m.amount_cop);
                             }}
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#245A41]"
@@ -535,183 +527,93 @@ export function OrganizationPage({
                   ))}
                 </div>
 
-                {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (() => {
-                  const targetMilestone = camp.milestones.find((m) => m.id === evMilestoneId)!;
-                  return (
-                    <div className="space-y-4 rounded-2xl border border-[#8CB87E] bg-white p-5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-[#143326]">
-                            Cargar muestra y soporte contable — {targetMilestone.title}
-                          </p>
-                          <p className="text-xs text-[#4A5E52]">
-                            Arrastra tu factura PDF o foto de los bienes (sin rostros de menores). Calculamos su huella SHA-256 al instante.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            clearPickedFile();
-                            setEvMilestoneId(null);
-                          }}
-                          className="rounded-lg p-1 text-[#4A5E52] hover:bg-[#EDF4EA]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      {/* Zona Drag & Drop */}
-                      <div
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setEvDragActive(true);
-                        }}
-                        onDragLeave={() => setEvDragActive(false)}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setEvDragActive(false);
-                          void handlePickedFile(e.dataTransfer.files?.[0]);
-                        }}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-                          evDragActive
-                            ? "border-[#143326] bg-[#EDF4EA]"
-                            : "border-[#8CB87E]/70 bg-[#F9FBF7] hover:border-[#245A41] hover:bg-[#EDF4EA]/50"
-                        }`}
-                      >
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept=".pdf,image/jpeg,image/png,image/webp"
-                          onChange={(e) => void handlePickedFile(e.target.files?.[0])}
-                          className="hidden"
-                        />
-
-                        {evFileSha256 ? (
-                          <div className="flex flex-wrap items-center justify-center gap-4 text-left">
-                            {evPreviewUrl ? (
-                              <img
-                                src={evPreviewUrl}
-                                alt="Vista previa de evidencia"
-                                className="h-16 w-20 rounded-xl border border-[#E4EBE1] object-cover"
-                              />
-                            ) : (
-                              <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#EDF4EA] text-[#245A41]">
-                                <FileText className="h-6 w-6" />
-                              </span>
-                            )}
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <p className="truncate text-xs font-semibold text-[#112118]">
-                                {evFileName}{" "}
-                                {evFileSize !== null && (
-                                  <span className="font-normal text-[#4A5E52]">
-                                    ({formatFileSize(evFileSize)})
-                                  </span>
-                                )}
-                              </p>
-                              <p className="break-all font-mono text-[11px] text-[#245A41]">
-                                SHA-256 real: {evFileSha256}
-                              </p>
-                              <p className="flex items-center gap-1 text-[11px] text-[#4A5E52]">
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#245A41]" />
-                                El archivo se guarda off-chain; solo esta huella va a Stellar Testnet.
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-1.5">
-                            <UploadCloud className="mx-auto h-8 w-8 text-[#245A41]" />
-                            <p className="text-sm font-medium text-[#112118]">
-                              Arrastra y suelta tu factura o foto aquí, o haz clic para seleccionar
-                            </p>
-                            <p className="text-xs text-[#4A5E52]">
-                              PDF, JPG, PNG o WEBP · Máximo 10 MB · Cero rostros de menores (Ley 1581)
-                            </p>
-                          </div>
-                        )}
-                      </div>
-
-                      {evError && (
-                        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{evError}</p>
-                      )}
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="text-xs font-medium text-[#4A5E52]">Nombre del soporte</label>
-                          <input
-                            type="text"
-                            value={evFileName}
-                            onChange={(e) => setEvFileName(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-medium text-[#4A5E52]">Monto ejecutado (COP)</label>
-                          <input
-                            type="number"
-                            value={evAmount}
-                            onChange={(e) => setEvAmount(Number(e.target.value))}
-                            className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 font-mono text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-medium text-[#4A5E52]">
-                          Descripción del entregable y número de factura DIAN
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={evDesc}
-                          onChange={(e) => setEvDesc(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-3 text-xs"
-                        />
-                      </div>
-
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            clearPickedFile();
-                            setEvMilestoneId(null);
-                          }}
-                          className="rounded-full border border-[#E4EBE1] px-4 py-2 text-xs text-[#4A5E52]"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={evSubmitting}
-                          onClick={async () => {
-                            setEvSubmitting(true);
-                            try {
-                              const audit = await auditEvidenceApi({
-                                milestone_title: targetMilestone.title,
-                                milestone_deliverable: targetMilestone.deliverable,
-                                milestone_amount_cop: targetMilestone.amount_cop,
-                                reported_amount_cop: evAmount,
-                                evidence_description: evDesc,
-                                file_name: evFileName,
-                                file_sha256: evFileSha256 ?? undefined,
-                              });
-                              onSubmitEvidence(evMilestoneId, evFileName, evAmount, evDesc, audit);
-                              clearPickedFile();
-                              setEvMilestoneId(null);
-                              setStatusNotice(
-                                `Evidencia enviada con SHA-256 verificado (Auditor IA: ${audit.provider_used}). Lista para revisión en el Panel Fundación.`
-                              );
-                            } finally {
-                              setEvSubmitting(false);
-                            }
-                          }}
-                          className="rounded-full bg-[#143326] px-5 py-2 text-xs font-semibold text-white hover:bg-[#245A41] disabled:opacity-50"
-                        >
-                          {evSubmitting ? "Analizando con Auditor IA..." : "Enviar soporte a revisión"}
-                        </button>
-                      </div>
+                {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (
+                  <div className="space-y-3 rounded-xl border border-[#8CB87E] bg-white p-4">
+                    <p className="text-xs font-semibold text-[#143326]">
+                      Soporte ficticio · PDF, PNG o JPG de hasta 2 MiB. Sin datos personales ni rostros.
+                    </p>
+                    <input
+                      aria-label="Adjuntar soporte de prueba"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg"
+                      className="block w-full text-xs file:mr-3 file:rounded-lg file:bg-[#EDF4EA] file:p-2"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        setFileContent(undefined);
+                        if (!f) return;
+                        if (f.size > 2097152 || f.size === 0) {
+                          e.target.value = "";
+                          setStatusNotice("El archivo debe pesar entre 1 byte y 2 MiB.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          setFileContent(String(reader.result).split(",")[1]);
+                          setEvFileName(f.name);
+                        };
+                        reader.onerror = () => setStatusNotice("No se pudo leer el archivo.");
+                        reader.readAsDataURL(f);
+                      }}
+                    />
+                    <p className="text-xs text-[#4A5E52]">
+                      En modo local puedes omitir el archivo. En ese caso se calcula la huella de la
+                      descripción, el monto y el nombre.
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        readOnly={Boolean(fileContent)}
+                        value={evFileName}
+                        onChange={(e) => setEvFileName(e.target.value)}
+                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        value={evAmount}
+                        onChange={(e) => setEvAmount(Number(e.target.value))}
+                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 font-mono text-xs"
+                      />
                     </div>
-                  );
-                })()}
+                    <textarea
+                      rows={2}
+                      value={evDesc}
+                      onChange={(e) => setEvDesc(e.target.value)}
+                      className="w-full rounded-lg border border-[#E4EBE1] p-2.5 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEvMilestoneId(null)}
+                        className="rounded-full border border-[#E4EBE1] px-3.5 py-1.5 text-xs text-[#4A5E52]"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setStatusNotice(null);
+                          if (
+                            !(await onSubmitEvidence(
+                              evMilestoneId,
+                              evFileName,
+                              evAmount,
+                              evDesc,
+                              fileContent,
+                            ))
+                          )
+                            return;
+                          setEvMilestoneId(null);
+                          setStatusNotice(
+                            "Evidencia enviada con huella SHA-256 para auditoría de la Fundación.",
+                          );
+                        }}
+                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143326]"
+                      >
+                        Enviar a revisión
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))
           )}

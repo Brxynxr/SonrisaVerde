@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
@@ -20,7 +21,7 @@ class CampaignCreateRequest(BaseModel):
     description: str = Field(..., min_length=15, max_length=2000)
     thematic_line: str = Field(..., min_length=3, max_length=80)
     goal_cop: int = Field(..., gt=0)
-    escrow_contract_id: str | None = None
+    escrow_contract_id: None = None
     milestones: list[MilestoneCreateInput] = Field(..., min_length=2, max_length=5)
 
 
@@ -29,17 +30,19 @@ class DonationCreateRequest(BaseModel):
     donor_type: Literal["external", "foundation"] = "external"
     amount_cop: int = Field(..., gt=0)
     aml_verified: bool = True
-    tx_hash: str = Field(..., min_length=8, max_length=128)
+    tx_hash: None = None
+    request_id: UUID = Field(default_factory=uuid4)
 
 
 class EvidenceSubmitRequest(BaseModel):
     description: str = Field(..., min_length=10, max_length=2000)
     reported_amount_cop: int = Field(..., gt=0)
     file_name: str = Field(..., min_length=3, max_length=200)
+    file_base64: str | None = Field(None, max_length=2_796_204, repr=False)
 
 
 class MilestoneApproveRequest(BaseModel):
-    release_tx_hash: str = Field(..., min_length=8, max_length=128)
+    release_tx_hash: None = None
     foundation_notes: str = Field(default="Aprobado por Fundación Reciclando Sonrisas.", max_length=600)
 
 

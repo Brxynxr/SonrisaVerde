@@ -1,60 +1,35 @@
-# Guía Rápida del Backend — SonrisaVerde (para Elian)
+# Backend SonrisaVerde
 
-Esta carpeta ya tiene la **arquitectura base de FastAPI + PostgreSQL 16 + RFC 7807 + IA/RAG** lista y funcionando.
+[Inicio rápido, Docker y recorrido de demostración](../README.md) · [Permisos](../docs/HU-04.md) · [Campañas y evidencias](../docs/HU-05.md) · [Stellar](../docs/HU-10.md)
 
-## 1. Estructura de carpetas
+## Ejecución manual en Windows
 
-```text
-backend/app/
-├── main.py                # App FastAPI, CORS, registro de routers y GET /api/health
-├── core/
-│   ├── config.py          # Lee DATABASE_URL, CORS_ORIGINS, STELLAR_NETWORK desde .env
-│   ├── db.py              # Dependencia get_db() para conectarte a PostgreSQL (psycopg v3)
-│   └── errors.py          # ProblemDetailError (errores estándar RFC 7807)
-├── schemas/
-│   ├── orgs.py            # Contratos Pydantic de HU-04 (orgs, módulos, sello)
-│   └── campaigns.py       # Contratos Pydantic de HU-05 (campañas, donaciones, evidencias, hitos)
-├── routers/
-│   ├── ai_rag.py          # YA LISTO: /api/ai/* y /api/rag/* conectados a app/ai/
-│   ├── transparency.py    # YA LISTO: GET /api/transparency (cero PII)
-│   ├── orgs.py            # TUYO (HU-04): GET ya funciona; completa POST y PATCH
-│   └── campaigns.py       # TUYO (HU-05): GET ya funciona; completa POST de campañas/hitos/donaciones
-├── services/              # TUYO (HU-10): verificación de tx_hash en Stellar Horizon Testnet
-├── ai/                    # DE BREYNER (NO TOCAR): pii_guard, copilot, auditor, rag
-└── knowledge_base/        # DE BREYNER (NO TOCAR): 5 reglamentos DIAN/ESAL/Ley 1581/RENOVA
+Requisitos para el backend local: Python 3.11 o 3.12, PostgreSQL 16 y la base del proyecto. Para el frontend usa Node 22 con npm.
+
+1. Si usas Docker solo para la base, ejecuta `docker compose up -d db` en la raíz. Para PostgreSQL local, crea una base de demostración vacía e importa `database/init.sql` **una vez** desde pgAdmin o psql. Configura `DATABASE_URL` en el archivo `.env` de la raíz. Usa tu usuario, contraseña y puerto locales. No compartas el archivo. El rol de desarrollo necesita poder crear las tablas auxiliares en esa base.
+2. Abre PowerShell en la raíz del proyecto. Si ya tienes un entorno virtual en `backend/venv`, conserva ese entorno y omite la línea de creación.
+
+```powershell
+Set-Location backend
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m app.core.access
+.\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-## 2. Cómo correr el backend en 3 pasos
+3. Abre otra terminal en la raíz y ejecuta lo siguiente.
 
-1. Levanta PostgreSQL 16 con Docker desde la raíz del repo:
-   ```bash
-   docker compose up -d db
-   ```
-2. Activa tu entorno virtual e instala dependencias:
-   ```bash
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-3. Inicia FastAPI y abre Swagger UI en **`http://localhost:8000/docs`**:
-   ```bash
-   uvicorn app.main:app --reload --port 8000
-   ```
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
 
-## 3. Qué te toca implementar exactamente
+4. Abre http://localhost:5173. Revisa http://localhost:8000/docs. El servidor usa `app/main.py`. Si falla el inicio, revisa primero la conexión, que las tablas de `database/init.sql` existan y que el puerto de PostgreSQL corresponda a tu configuración.
+5. Para lanzar la suite ejecuta `.\venv\Scripts\python.exe -m pytest -q` desde `backend` con la base de prueba disponible. Puedes especificar `TEST_DATABASE_URL`. Con Docker Compose se usa el procedimiento del README principal.
 
-- **HU-04 (`app/routers/orgs.py`):**
-  1. `POST /api/orgs`: insertar en `organizations`, crear `anon_id` (`RENOVA-ORG-00X`), insertar `members` en `org_members` y crear los 3 registros iniciales en `renova_modules` (`portfolio`, `projects`, `finance`).
-  2. `PATCH /api/orgs/{org_id}/modules/{module_key}`: marcar módulo completado + guardar `artifact_summary`.
-  3. `POST /api/orgs/{org_id}/sello/request`: validar que los 3 módulos estén `completed = TRUE` (si no, lanzar `ProblemDetailError(status_code=400, ...)`) y pasar `sello_status = 'pending'`.
-  4. `POST /api/orgs/{org_id}/sello/issue` y `revoke`: actualizar `sello_status` y `sello_tx_hash`.
-- **HU-05 (`app/routers/campaigns.py`):**
-  1. `POST /api/campaigns`: verificar `sello_status == 'active'` (**si no, `403`**), validar `sum(hitos) == goal_cop` y pasar textos por `scan_and_redact_pii`.
-  2. `POST /api/campaigns/{id}/donations`: insertar donación + generar folio único `CERT-RS-2026-XXXX`.
-  3. `POST /api/milestones/{id}/evidence`: llamar a `audit_evidence(...)` de `app.ai.auditor`, guardar en `evidences` y pasar hito a `evidence_submitted`.
-  4. `POST /api/milestones/{id}/approve` y `request-changes`: actualizar estado y `release_tx_hash`.
-  5. `GET /api/donations/{donation_id}/certificate`: devolver datos del Certificado de Donación.
-- **HU-10 (`app/services/stellar.py`):** consultar `https://horizon-testnet.stellar.org/transactions/{tx_hash}` con `httpx` para verificar transacciones reales.
+## Datos y permisos
 
-> **Regla de commits:** haz commits de ≥10 líneas de código real, mensajes descriptivos de ≥4 palabras, máximo 1 cada 5 minutos y sube con `git pull --rebase origin main && git push origin main`.
+Las operaciones de escritura de HU-04 y HU-05 se ejecutan con `conn.transaction()`. Una validación fallida revierte los cambios de la misma transacción SQL. Las conexiones de la API usan filas de diccionario. Las tablas auxiliares `renova_files` y `renova_requests` se crean al iniciar FastAPI mediante `app/core/upgrade.sql`. La primera guarda bytes de prueba con acceso restringido. La segunda evita registrar dos veces un mismo identificador de petición.
+
+El control por claves está pensado para pruebas en un equipo. Las claves no se incluyen en React. Si prefieres códigos estables, define valores privados distintos en `FOUNDATION_KEY` y `ORGANIZATION_KEY` en el entorno del servidor. El segundo valor se utiliza para derivar un código diferente por colectivo. No expongas la API a internet. En producción harían falta cuentas, rotación de claves, control de sesiones y una revisión de los archivos adjuntos.

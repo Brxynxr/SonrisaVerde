@@ -18,3 +18,9 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/.env
 frontend/.env.local
+
+backend/venv/
+backend/.testnet/
+backend/.pytest_cache/
+**/target/
+**/test_snapshots/

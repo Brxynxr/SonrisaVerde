@@ -11,7 +11,11 @@ from pydantic import BaseModel
 
 def _load_root_dotenv() -> None:
     """Carga .env de la raíz en desarrollo local si no existe en el entorno."""
-    env_path = Path(__file__).resolve().parents[3] / ".env"
+    location = Path(__file__).resolve()
+    # EN DOCKER EL MONTAJE ES /app/app/core, CON VARIABLES DE COMPOSE.
+    if len(location.parents) <= 3:
+        return
+    env_path = location.parents[3] / ".env"
     if not env_path.exists():
         return
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():

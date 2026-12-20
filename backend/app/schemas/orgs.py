@@ -25,10 +25,10 @@ class OrgCreateRequest(BaseModel):
     ods: list[str] = Field(default_factory=lambda: ["ODS 11", "ODS 17"])
     story: str = Field(..., min_length=15, max_length=1500)
     leader_role: str = Field(default="Líder Comunitario(a)", max_length=120)
-    beneficiaries_count: int = Field(default=0, ge=0)
+    beneficiaries_count: int = Field(default=0, ge=0, le=2147483647)
     has_rut: bool = False
     has_chamber_commerce: bool = False
-    stellar_public_key: str | None = None
+    stellar_public_key: str | None = Field(None, pattern=r"^G[A-Z2-7]{55}$")
     members: list[OrgMemberInput] = Field(default_factory=list)
 
 
@@ -38,7 +38,7 @@ class ModuleCompleteRequest(BaseModel):
 
 
 class SelloIssueRequest(BaseModel):
-    sello_tx_hash: str = Field(..., min_length=8, max_length=128)
+    sello_tx_hash: None = None
 
 
 class RenovaModuleOut(BaseModel):

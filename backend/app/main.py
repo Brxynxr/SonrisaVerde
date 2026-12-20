@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.core.db import check_db_health
+from app.core.db import check_db_health, ensure_demo_tables
+from app.core.access import User
+from app.services import escrow
+from app.services.stellar import verify_testnet_tx
 from app.core.errors import register_error_handlers
 from app.routers import ai_rag, campaigns, orgs, transparency
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_demo_tables()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.app_name,
     version=settings.app_version,
     description=(
@@ -44,4 +56,18 @@ def health_check() -> dict[str, str | bool]:
         "status": "ok" if db_ok else "degraded",
         "database_connected": db_ok,
         "stellar_network": settings.stellar_network,
+        "mode": escrow.mode(),
     }
+
+
+@app.get("/api/session", tags=["Sistema"])
+def session(user: User):
+    return {
+        "role": "foundation" if user.foundation else "organization" if user.org_id else "public",
+        "org_id": user.org_id,
+    }
+
+
+@app.get("/api/stellar/transactions/{tx_hash}", tags=["Stellar Testnet"])
+def verify_transaction(tx_hash: str):
+    return {"network": "TESTNET", "successful": verify_testnet_tx(tx_hash)}

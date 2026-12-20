@@ -31,7 +31,7 @@ const FLOW_STEPS = [
   {
     num: "03",
     title: "Donación en Escrow",
-    desc: "Los aportes quedan protegidos por hitos en Stellar Testnet (visibles en COP y USDC).",
+    desc: "La demo usa aportes de prueba por hitos. Los montos en COP y USDC son ilustrativos.",
   },
   {
     num: "04",
@@ -122,7 +122,9 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
   const activeSellos = orgs.filter((o) => o.sello_status === "active").length;
   const totalDonated = campaigns.reduce((acc, c) => acc + c.total_donated_cop, 0);
   const totalReleased = campaigns.reduce((acc, c) => acc + c.total_released_cop, 0);
-  const sampleMilestone = campaigns[0]?.milestones.find((m) => m.status === "released");
+  const sampleMilestone = campaigns
+    .find((c) => c.id === 1)
+    ?.milestones.find((m) => m.status === "released");
 
   return (
     <div className="space-y-24 pb-12">
@@ -139,9 +141,9 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
           </h1>
 
           <p className="max-w-lg text-base leading-relaxed text-[#4A5E52]">
-            Acompañamos a organizaciones de base del Atlántico para que se fortalezcan, reciban su
-            Sello Renova y canalicen donaciones protegidas por hitos en Stellar, sin exponer datos
-            personales en blockchain.
+            Acompañamos a organizaciones de base del Atlántico para que se fortalezcan, reciban su Sello
+            Renova y canalicen donaciones protegidas por hitos en Stellar, sin exponer datos personales
+            en blockchain.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -202,7 +204,7 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
               </span>
               <div>
                 <p className="text-xs font-semibold text-[#112118]">
-                  Tambores Verdes · Hito 1 liberado
+                  Ejemplo · Tambores Verdes · Hito 1
                 </p>
                 <p className="font-mono text-[11px] text-[#4A5E52]">
                   RENOVA-ORG-001 · {formatCOP(500000)} · 0 PII
@@ -246,8 +248,8 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
               </h2>
               <p className="max-w-xl text-sm leading-relaxed text-[#D4E4D0]">
                 Las organizaciones de base tienen 100 % compromiso territorial, pero el 80 % necesita
-                fortalecimiento administrativo y el 90 % acceso a recursos. RENOVA cierra esa brecha
-                con herramientas reales y rendición de cuentas transparente.
+                fortalecimiento administrativo y el 90 % acceso a recursos. RENOVA cierra esa brecha con
+                herramientas reales y rendición de cuentas transparente.
               </p>
             </div>
 
@@ -335,8 +337,8 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
                   Privacidad reforzada para niños y donantes
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-[#4A5E52]">
-                  Guardrail Anti-PII automático: nunca subimos nombres, cédulas ni fotos a Stellar;
-                  solo identificadores anónimos y huellas SHA-256.
+                  Guardrail Anti-PII automático: nunca subimos nombres, cédulas ni fotos a Stellar; solo
+                  identificadores anónimos y huellas SHA-256.
                 </p>
               </div>
             </div>
@@ -348,8 +350,8 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
           <div className="rounded-3xl border border-[#E4EBE1] bg-white p-7 shadow-xs sm:p-8">
             <div className="flex items-center justify-between border-b border-[#E4EBE1] pb-4">
               <div>
-                <p className="text-xs font-semibold text-[#245A41]">Comprobante verificable en cadena</p>
-                <p className="mt-0.5 font-mono text-xs text-[#4A5E52]">Stellar Testnet · RENOVA-ORG-001</p>
+                <p className="text-xs font-semibold text-[#245A41]">Ejemplo de comprobante</p>
+                <p className="mt-0.5 font-mono text-xs text-[#4A5E52]">Demo local · RENOVA-ORG-001</p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF4EA] px-3 py-1 text-xs font-semibold text-[#143326]">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#245A41]" />
@@ -386,15 +388,17 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
-              <a
-                href={stellarExpertTxUrl(sampleMilestone?.release_tx_hash)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-mono font-medium text-[#245A41] hover:underline"
-              >
-                Inspeccionar en Stellar Expert
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              {/^[a-f0-9]{64}$/.test(sampleMilestone?.release_tx_hash || "") && (
+                <a
+                  href={stellarExpertTxUrl(sampleMilestone?.release_tx_hash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-mono font-medium text-[#245A41] hover:underline"
+                >
+                  Inspeccionar en Stellar Expert
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => onNavigate("transparency")}
@@ -485,7 +489,8 @@ export function HomePage({ orgs, campaigns, onNavigate, onOpenLogin }: HomePageP
             Acompaña una iniciativa real con transparencia total
           </h2>
           <p className="text-sm text-[#4A5E52]">
-            Explora las campañas con Sello Renova activo o ingresa a tu espacio de trabajo en Sonrisa Verde.
+            Explora las campañas con Sello Renova activo o ingresa a tu espacio de trabajo en Sonrisa
+            Verde.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

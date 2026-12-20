@@ -1,3 +1,5 @@
+> **Nota de implementación.** Este documento recoge el diseño inicial. La versión entregada usa un contrato propio de Soroban con XLM de prueba, credenciales de laboratorio y dos tablas auxiliares. Para el alcance efectivo, las rutas y las pruebas, consulta [el README actualizado](../README.md) y [HU-10](HU-10.md).
+
 # Documento Técnico — SonrisaVerde (Renova Trust)
 
 > **Fuente de verdad técnica del proyecto.** Alineado con `RETO.md` y `SonrisaVerde-propuesta.md`.

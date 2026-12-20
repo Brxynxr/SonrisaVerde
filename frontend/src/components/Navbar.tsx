@@ -41,17 +41,6 @@ export function Navbar({
       ? "Donante"
       : "";
 
-  function handleSectionLink(sectionId: string) {
-    if (view !== "home") {
-      onChangeView("home");
-      setTimeout(() => {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
-      }, 60);
-    } else {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
-    }
-  }
-
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#E3E9DF] bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -77,27 +66,28 @@ export function Navbar({
             >
               Inicio
             </button>
-            <button
-              type="button"
-              onClick={() => handleSectionLink("fundacion")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
-            >
-              Fundación
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSectionLink("blockchain")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
-            >
-              Blockchain
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSectionLink("comunidad")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] lg:inline-block"
-            >
-              Comunidad
-            </button>
+            {view === "home" && (
+              <>
+                <a
+                  href="#fundacion"
+                  className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
+                >
+                  Fundación
+                </a>
+                <a
+                  href="#blockchain"
+                  className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
+                >
+                  Blockchain
+                </a>
+                <a
+                  href="#comunidad"
+                  className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] lg:inline-block"
+                >
+                  Comunidad
+                </a>
+              </>
+            )}
             <button
               type="button"
               onClick={() => onChangeView("transparency")}

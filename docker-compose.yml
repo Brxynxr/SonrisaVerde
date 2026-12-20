@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-renova_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-renova_dev_password_change_me}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -32,13 +32,23 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       AI_PROVIDER: ${AI_PROVIDER:-groq}
+      RENOVA_MODE: ${RENOVA_MODE:-local}
+      RENOVA_LAB_DIR: /var/lib/renova-lab
+      FOUNDATION_KEY: ${FOUNDATION_KEY:-}
+      ORGANIZATION_KEY: ${ORGANIZATION_KEY:-}
       STELLAR_NETWORK: ${STELLAR_NETWORK:-TESTNET}
       STELLAR_HORIZON_URL: ${STELLAR_HORIZON_URL:-https://horizon-testnet.stellar.org}
       COP_PER_USDC: ${COP_PER_USDC:-4000}
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 8
     volumes:
       - ./backend:/app
+      - renova_lab:/var/lib/renova-lab
 
   frontend:
     build:
@@ -53,11 +63,12 @@ services:
       VITE_STELLAR_HORIZON_URL: ${VITE_STELLAR_HORIZON_URL:-https://horizon-testnet.stellar.org}
       VITE_COP_PER_USDC: ${VITE_COP_PER_USDC:-4000}
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
 
 volumes:
   postgres_data:
+  renova_lab:
   frontend_node_modules:

@@ -1,20 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LoginModal, type UserSession } from "./components/LoginModal";
 import { Navbar } from "./components/Navbar";
-import {
-  checkApiHealth,
-  fetchCampaigns,
-  fetchOrganizations,
-  fetchRegulations,
-  type EvidenceAuditApiResponse,
-} from "./lib/api";
+import { getDashboard, requestJson, setAccess } from "./lib/api";
 import { SEED_CAMPAIGNS, SEED_ORGANIZATIONS, SEED_REGULATIONS } from "./lib/seedFallback";
-import {
-  connectStellarWallet,
-  fundWithFriendbot,
-  generateSimulatedTestnetHash,
-  type WalletState,
-} from "./lib/stellar";
+import { connectStellarWallet, fundWithFriendbot, type WalletState } from "./lib/stellar";
 import type {
   AppRole,
   Campaign,
@@ -29,8 +18,6 @@ import { HomePage } from "./pages/HomePage";
 import { OrganizationPage } from "./pages/OrganizationPage";
 import { TransparencyPage } from "./pages/TransparencyPage";
 
-const SESSION_KEY = "sonrisaverde_session_v1";
-
 const INITIAL_WALLET: WalletState = {
   installed: false,
   connected: false,
@@ -42,18 +29,9 @@ const INITIAL_WALLET: WalletState = {
   demoMode: false,
 };
 
-function loadSavedSession(): UserSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as UserSession) : null;
-  } catch {
-    return null;
-  }
-}
-
 export function App() {
-  const [session, setSession] = useState<UserSession | null>(() => loadSavedSession());
-  const [view, setView] = useState<AppRole>(() => loadSavedSession()?.role ?? "home");
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [view, setView] = useState<AppRole>("home");
   const [loginOpen, setLoginOpen] = useState(false);
 
   const [orgs, setOrgs] = useState<Organization[]>(SEED_ORGANIZATIONS);
@@ -63,34 +41,59 @@ export function App() {
   const [wallet, setWallet] = useState<WalletState>(INITIAL_WALLET);
   const [friendbotMsg, setFriendbotMsg] = useState<string | null>(null);
 
+  const [mode, setMode] = useState<"local" | "testnet">("local");
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const version = useRef(0);
+
+  async function refresh() {
+    const id = ++version.current;
+    const next = await getDashboard();
+    if (id !== version.current) return;
+    setMode(next.mode);
+    setOrgs(next.orgs.filter((o) => !o.other_mode));
+    setCampaigns(next.campaigns);
+    setRegulations(next.regulations);
+    setApiLive(true);
+  }
+
   useEffect(() => {
-    async function bootstrap() {
-      const healthy = await checkApiHealth();
-      setApiLive(healthy);
-      const [orgRes, campRes, regRes] = await Promise.all([
-        fetchOrganizations(),
-        fetchCampaigns(),
-        fetchRegulations(),
-      ]);
-      setOrgs(orgRes.data);
-      setCampaigns(campRes.data);
-      setRegulations(regRes);
-    }
-    bootstrap();
+    const load = () => {
+      if (!pending.current) refresh().catch(() => setApiLive(false));
+    };
+    load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
   }, []);
 
-  function handleLogin(nextSession: UserSession) {
+  async function handleLogin(nextSession: UserSession, key: string) {
+    setAccess(key, nextSession.orgId);
+    try {
+      const auth = await requestJson<{ role: string }>("/api/session");
+      if (nextSession.role !== "donor" && auth.role !== nextSession.role)
+        throw new Error("Clave incorrecta.");
+      await refresh();
+    } catch (err) {
+      setAccess();
+      throw err;
+    }
+    setNotice("");
     setSession(nextSession);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
     setLoginOpen(false);
     setView(nextSession.role);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleLogout() {
+    if (pending.current) return;
+    setAccess();
     setSession(null);
-    localStorage.removeItem(SESSION_KEY);
+    setNotice("");
+    setOrgs(SEED_ORGANIZATIONS);
+    setCampaigns(SEED_CAMPAIGNS);
     setView("home");
+    refresh().catch(() => setApiLive(false));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -129,214 +132,64 @@ export function App() {
     setFriendbotMsg(res.message);
   }
 
-  function handleCompleteModule(
-    orgId: number,
-    moduleKey: "portfolio" | "projects" | "finance",
-    summary: string
-  ) {
-    setOrgs((prev) =>
-      prev.map((o) => {
-        if (o.id !== orgId) return o;
-        const modules = o.modules.map((m) =>
-          m.module_key === moduleKey ? { ...m, completed: true, artifact_summary: summary } : m
-        );
-        return {
-          ...o,
-          modules,
-          completed_modules: modules.filter((m) => m.completed).length,
-        };
-      })
+  // GUARDAR ANTES DE ACTUALIZAR LAS VISTAS
+  async function save<T>(path: string, data = {} as object, method = "POST"): Promise<T | null> {
+    if (pending.current) return null;
+    if (!apiLive) {
+      setNotice("Sin conexión. Inicia la API y vuelve a cargar los datos antes de guardar.");
+      return null;
+    }
+    pending.current = true;
+    setSaving(true);
+    setNotice("");
+    try {
+      const value = await requestJson<T>("/api" + path, { method, body: JSON.stringify(data) });
+      try {
+        await refresh();
+      } catch {
+        setApiLive(false);
+        setNotice("El servidor guardó el cambio. Actualiza los datos para verlo.");
+      }
+      return value;
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "No se pudo guardar.");
+      return null;
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  const handleCompleteModule = (id: number, key: string, summary: string) =>
+    save<Organization>(
+      `/orgs/${id}/modules/${key}`,
+      { completed: true, artifact_summary: summary },
+      "PATCH",
     );
-  }
-
-  function handleRequestSello(orgId: number) {
-    setOrgs((prev) =>
-      prev.map((o) =>
-        o.id === orgId && o.completed_modules === 3 ? { ...o, sello_status: "pending" } : o
-      )
-    );
-  }
-
-  function handleIssueSello(orgId: number) {
-    const txHash = generateSimulatedTestnetHash("sello_renova_tx");
-    setOrgs((prev) =>
-      prev.map((o) =>
-        o.id === orgId ? { ...o, sello_status: "active", sello_tx_hash: txHash } : o
-      )
-    );
-  }
-
-  function handleRevokeSello(orgId: number) {
-    setOrgs((prev) =>
-      prev.map((o) => (o.id === orgId ? { ...o, sello_status: "revoked" } : o))
-    );
-  }
-
-  function handlePublishCampaign(orgId: number, draft: CampaignDraftResponse) {
-    const org = orgs.find((o) => o.id === orgId);
-    if (!org || org.sello_status !== "active") return;
-    const newId = Math.max(0, ...campaigns.map((c) => c.id)) + 1;
-    const baseMilestoneId =
-      Math.max(0, ...campaigns.flatMap((c) => c.milestones.map((m) => m.id))) + 1;
-
-    const created: Campaign = {
-      id: newId,
-      org_id: org.id,
-      title: draft.title,
-      description: draft.description,
-      thematic_line: draft.thematic_line,
-      goal_cop: draft.goal_cop,
-      goal_usdc: draft.goal_usdc,
-      escrow_contract_id: generateSimulatedTestnetHash("escrow_renova"),
-      status: "active",
-      organization: {
-        id: org.id,
-        anon_id: org.anon_id,
-        name: org.name,
-        municipality: org.municipality,
-        sello_status: org.sello_status,
-        sello_tx_hash: org.sello_tx_hash,
-      },
-      milestones: draft.milestones.map((m, idx) => ({
-        id: baseMilestoneId + idx,
-        campaign_id: newId,
-        order_index: m.order_index,
-        title: m.title,
-        deliverable: m.deliverable,
-        amount_cop: m.amount_cop,
-        amount_usdc: m.amount_usdc,
-        status: "locked",
-        evidences: [],
-      })),
-      donations: [],
-      total_donated_cop: 0,
-      total_released_cop: 0,
-      escrow_balance_cop: 0,
-    };
-    setCampaigns((prev) => [created, ...prev]);
-  }
-
-  function handleSubmitEvidence(
-    milestoneId: number,
-    fileName: string,
-    amountCop: number,
+  const handleRequestSello = (id: number) => save(`/orgs/${id}/sello/request`);
+  const handleIssueSello = (id: number) => save(`/orgs/${id}/sello/issue`);
+  const handleRevokeSello = (id: number) => save(`/orgs/${id}/sello/revoke`);
+  const handlePublishCampaign = (org_id: number, draft: CampaignDraftResponse) =>
+    save("/campaigns", { org_id, ...draft });
+  const handleSubmitEvidence = (
+    id: number,
+    file_name: string,
+    reported_amount_cop: number,
     description: string,
-    audit?: EvidenceAuditApiResponse
-  ) {
-    const sha = audit?.file_sha256 || generateSimulatedTestnetHash("sha256");
-    setCampaigns((prev) =>
-      prev.map((c) => ({
-        ...c,
-        milestones: c.milestones.map((m) => {
-          if (m.id !== milestoneId) return m;
-          const matches = Math.abs(amountCop - m.amount_cop) <= m.amount_cop * 0.05;
-          return {
-            ...m,
-            status: "evidence_submitted",
-            evidence_sha256: sha,
-            evidences: [
-              {
-                id: Date.now(),
-                milestone_id: milestoneId,
-                description,
-                reported_amount_cop: amountCop,
-                file_name: fileName,
-                file_sha256: sha,
-                pii_clean: audit ? audit.pii_clean : true,
-                pii_warnings: audit ? audit.pii_warnings : [],
-                ai_recommendation: audit
-                  ? audit.recommendation
-                  : matches
-                  ? "approve"
-                  : "request_changes",
-                ai_notes: audit
-                  ? audit.audit_notes
-                  : matches
-                  ? "Monto coherente con el hito, soporte referenciado y filtro Anti-PII limpio. Listo para validación humana."
-                  : "El monto reportado difiere del presupuesto del hito. Revisar antes de liberar.",
-                foundation_notes: "",
-              },
-              ...m.evidences,
-            ],
-          };
-        }),
-      }))
-    );
-  }
-
-  function handleApproveMilestone(milestoneId: number) {
-    const releaseTx = generateSimulatedTestnetHash("release_hito_tx");
-    setCampaigns((prev) =>
-      prev.map((c) => {
-        const milestones = c.milestones.map((m) =>
-          m.id === milestoneId
-            ? { ...m, status: "released" as const, release_tx_hash: releaseTx }
-            : m
-        );
-        const totalReleased = milestones
-          .filter((m) => m.status === "released")
-          .reduce((s, m) => s + m.amount_cop, 0);
-        return {
-          ...c,
-          milestones,
-          total_released_cop: totalReleased,
-          escrow_balance_cop: Math.max(0, c.total_donated_cop - totalReleased),
-        };
-      })
-    );
-  }
-
-  function handleRequestChanges(milestoneId: number, notes: string) {
-    setCampaigns((prev) =>
-      prev.map((c) => ({
-        ...c,
-        milestones: c.milestones.map((m) =>
-          m.id === milestoneId
-            ? {
-                ...m,
-                status: "changes_requested",
-                evidences: m.evidences.map((ev, idx) =>
-                  idx === 0 ? { ...ev, foundation_notes: notes } : ev
-                ),
-              }
-            : m
-        ),
-      }))
-    );
-  }
-
-  function handleDonate(
-    campaignId: number,
-    donorAlias: string,
-    donorType: "external" | "foundation",
-    amountCop: number
-  ): Donation {
-    const folio = `CERT-RS-2026-${String(Date.now()).slice(-4)}`;
-    const donation: Donation = {
-      id: Date.now(),
-      campaign_id: campaignId,
-      donor_alias: donorAlias,
-      donor_type: donorType,
-      amount_cop: amountCop,
-      amount_usdc: Number((amountCop / 4000).toFixed(2)),
-      aml_verified: true,
-      tx_hash: generateSimulatedTestnetHash("donation_escrow_tx"),
-      certificate_folio: folio,
-    };
-    setCampaigns((prev) =>
-      prev.map((c) => {
-        if (c.id !== campaignId) return c;
-        const totalDonated = c.total_donated_cop + amountCop;
-        return {
-          ...c,
-          donations: [donation, ...c.donations],
-          total_donated_cop: totalDonated,
-          escrow_balance_cop: Math.max(0, totalDonated - c.total_released_cop),
-        };
-      })
-    );
-    return donation;
-  }
+    file_base64?: string,
+  ) => save(`/milestones/${id}/evidence`, { file_name, reported_amount_cop, description, file_base64 });
+  const handleApproveMilestone = (id: number, foundation_notes?: string) =>
+    save(`/milestones/${id}/approve`, { foundation_notes });
+  const handleRequestChanges = (id: number, foundation_notes: string) =>
+    save(`/milestones/${id}/request-changes`, { foundation_notes });
+  const handleDonate = (
+    id: number,
+    donor_alias: string,
+    donor_type: string,
+    amount_cop: number,
+    request_id: string,
+  ) =>
+    save<Donation>(`/campaigns/${id}/donations`, { donor_alias, donor_type, amount_cop, request_id });
 
   return (
     <div className="min-h-screen bg-[#FAFBF8] text-[#132219]">
@@ -355,6 +208,39 @@ export function App() {
       />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#eef4eb] px-4 py-2 text-xs text-[#1b4332]">
+          <span>
+            {!apiLive
+              ? "Sin conexión · Vista de ejemplo de solo lectura"
+              : mode === "local"
+                ? "Demo local · Aportes simulados guardados en PostgreSQL"
+                : "Stellar Testnet · Solo XLM de prueba. USDC es una referencia visual."}
+          </span>
+          <button
+            disabled={saving}
+            className="font-semibold underline"
+            onClick={() =>
+              refresh()
+                .then(() => setNotice(""))
+                .catch(() => setApiLive(false))
+            }
+          >
+            Actualizar datos
+          </button>
+        </div>
+        {(notice || saving) && (
+          <div
+            role="status"
+            className="no-print fixed bottom-6 left-1/2 z-50 w-[90%] max-w-lg -translate-x-1/2 rounded-xl bg-[#143326] p-4 text-sm text-white shadow-lg"
+          >
+            {saving ? "Guardando y comprobando la operación…" : notice}
+            {!saving && (
+              <button className="ml-4 underline" onClick={() => setNotice("")}>
+                Cerrar
+              </button>
+            )}
+          </div>
+        )}
         {view === "home" && (
           <HomePage
             orgs={orgs}
@@ -365,7 +251,7 @@ export function App() {
         )}
         {view === "organization" && session?.role === "organization" && (
           <OrganizationPage
-            orgs={orgs}
+            orgs={orgs.filter((o) => o.id === session.orgId)}
             campaigns={campaigns}
             initialOrgId={session.orgId}
             onCompleteModule={handleCompleteModule}
@@ -383,26 +269,37 @@ export function App() {
             onRevokeSello={handleRevokeSello}
             onApproveMilestone={handleApproveMilestone}
             onRequestChanges={handleRequestChanges}
-            onAddRegulation={(doc) => setRegulations((prev) => [doc, ...prev])}
+            onAddRegulation={(doc) =>
+              setRegulations((prev) => [doc, ...prev.filter((d) => d.slug !== doc.slug)])
+            }
           />
         )}
-        {view === "donor" && <DonorPage campaigns={campaigns} onDonate={handleDonate} />}
+        {view === "donor" && (
+          <DonorPage
+            mode={mode}
+            foundation={session?.role === "foundation"}
+            campaigns={campaigns}
+            onDonate={handleDonate}
+          />
+        )}
         {view === "transparency" && <TransparencyPage orgs={orgs} campaigns={campaigns} />}
       </main>
 
-      <LoginModal
-        open={loginOpen}
-        orgs={orgs}
-        onClose={() => setLoginOpen(false)}
-        onLogin={handleLogin}
-      />
+      {loginOpen && (
+        <LoginModal
+          open={loginOpen}
+          orgs={orgs}
+          onClose={() => setLoginOpen(false)}
+          onLogin={handleLogin}
+        />
+      )}
 
       <footer className="no-print mt-12 border-t border-[#E3E9DF] bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[#4B5D52] sm:px-6">
           <p>
             Sonrisa Verde — Plataforma RENOVA de Fundación Reciclando Sonrisas (Barranquilla, Atlántico)
           </p>
-          <p className="font-mono">Stellar Testnet · Cero PII en blockchain</p>
+          <p className="font-mono">Laboratorio RENOVA · Solo datos de prueba</p>
         </div>
       </footer>
     </div>

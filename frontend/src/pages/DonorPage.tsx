@@ -1,41 +1,55 @@
 import { CheckCircle2, ExternalLink, HeartHandshake, Printer, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { formatCOP, formatUSDC, shortHash, stellarExpertTxUrl } from "../lib/format";
+import { requestJson } from "../lib/api";
 import type { Campaign, Donation } from "../lib/types";
 
 interface DonorPageProps {
   campaigns: Campaign[];
+  foundation: boolean;
+  mode: "local" | "testnet";
   onDonate: (
     campaignId: number,
     donorAlias: string,
     donorType: "external" | "foundation",
-    amountCop: number
-  ) => Donation;
+    amountCop: number,
+    reference: string,
+  ) => Promise<Donation | null>;
 }
 
-export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
+export function DonorPage({ campaigns, onDonate, foundation, mode }: DonorPageProps) {
+  const requestIds = useRef(new Map<string, string>());
+  const [error, setError] = useState("");
   const verifiedCampaigns = campaigns.filter(
-    (c) => !c.organization || c.organization.sello_status === "active"
+    (c) =>
+      c.organization?.sello_status === "active" &&
+      (mode === "local"
+        ? /^(CDEMO|demo_)/.test(c.escrow_contract_id || "")
+        : /^C[A-Z2-7]{55}$/.test(c.escrow_contract_id || "")),
   );
   const [donorAlias, setDonorAlias] = useState("Donante Solidario (Verificado)");
   const [donorType, setDonorType] = useState<"external" | "foundation">("external");
   const [amountCop, setAmountCop] = useState(200000);
-  const [activeCert, setActiveCert] = useState<{ campaign: Campaign; donation: Donation } | null>(
-    null
-  );
+  const [activeCert, setActiveCert] = useState<{ campaign: Campaign; donation: Donation } | null>(null);
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-xl font-semibold text-[#132219]">
-          Campañas Verificadas con Sello Renova
-        </h1>
+      <div className={activeCert ? "no-print" : ""}>
+        <h1 className="text-xl font-semibold text-[#132219]">Campañas Verificadas con Sello Renova</h1>
         <p className="text-sm text-[#4B5D52]">
-          Cada aporte queda protegido en un escrow por hitos en Stellar Testnet y genera un Certificado de Donación emitido a nombre de Reciclando Sonrisas.
+          Usa un alias ficticio. Cada aporte genera un comprobante de prueba sin validez tributaria.
         </p>
       </div>
 
-      <div className="space-y-6">
+      <div className={activeCert ? "no-print" : "space-y-6"}>
+        {error && (
+          <p role="alert" className="text-red-800">
+            {error}
+          </p>
+        )}
+        {!verifiedCampaigns.length && (
+          <p>Publica una campaña con sello activo en este modo para poder probar las donaciones.</p>
+        )}
         {verifiedCampaigns.map((camp) => {
           const pct = Math.min(100, Math.round((camp.total_donated_cop / camp.goal_cop) * 100));
           return (
@@ -67,17 +81,15 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
                 <div className="space-y-1.5">
                   <div className="flex items-baseline justify-between text-xs">
                     <span className="font-mono font-semibold text-[#1B4332]">
-                      {formatCOP(camp.total_donated_cop)} recaudados ({formatUSDC(camp.total_donated_cop)})
+                      {formatCOP(camp.total_donated_cop)} recaudados (
+                      {formatUSDC(camp.total_donated_cop)})
                     </span>
                     <span className="font-mono text-[#4B5D52]">
                       Meta: {formatCOP(camp.goal_cop)} ({pct}%)
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF4EB]">
-                    <div
-                      className="h-full rounded-full bg-[#2D6A4F]"
-                      style={{ width: `${pct}%` }}
-                    />
+                    <div className="h-full rounded-full bg-[#2D6A4F]" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
 
@@ -101,15 +113,15 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
                               m.status === "released"
                                 ? "bg-[#EEF4EB] text-[#1B4332]"
                                 : m.status === "evidence_submitted"
-                                ? "bg-amber-50 text-amber-800"
-                                : "bg-white text-[#4B5D52]"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-white text-[#4B5D52]"
                             }`}
                           >
                             {m.status === "released"
                               ? "Liberado"
                               : m.status === "evidence_submitted"
-                              ? "En auditoría"
-                              : "En Escrow"}
+                                ? "En auditoría"
+                                : "En Escrow"}
                           </span>
                         </div>
                         <p className="mt-1 font-medium text-[#132219]">{m.title}</p>
@@ -124,10 +136,10 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
                 <div className="space-y-3">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-[#1B4332]">
                     <HeartHandshake className="h-4 w-4 text-[#2D6A4F]" />
-                    Aportar al Escrow (Stellar Testnet)
+                    {mode === "local" ? "Aporte simulado" : "Aporte con XLM de Testnet"}
                   </h3>
                   <div>
-                    <label className="text-xs text-[#4B5D52]">Alias público (sin datos personales)</label>
+                    <label className="text-xs text-[#4B5D52]">Alias ficticio (privado)</label>
                     <input
                       type="text"
                       value={donorAlias}
@@ -143,21 +155,25 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
                       className="mt-1 w-full rounded-lg border border-[#E3E9DF] bg-white px-3 py-2 text-xs"
                     >
                       <option value="external">Donante externo (verificación previa Fundación)</option>
-                      <option value="foundation">Cofinanciación Fundación Reciclando Sonrisas</option>
+                      {foundation && (
+                        <option value="foundation">Cofinanciación Fundación Reciclando Sonrisas</option>
+                      )}
                     </select>
                   </div>
                   <div>
                     <label className="text-xs text-[#4B5D52]">Monto en COP</label>
                     <input
                       type="number"
-                      min={20000}
-                      step={50000}
+                      min={1}
+                      step={1}
                       value={amountCop}
                       onChange={(e) => setAmountCop(Number(e.target.value))}
                       className="mt-1 w-full rounded-lg border border-[#E3E9DF] bg-white px-3 py-2 font-mono text-sm"
                     />
                     <p className="mt-1 font-mono text-xs text-[#4B5D52]">
-                      Equivalente: {formatUSDC(amountCop)}
+                      {mode === "local"
+                        ? "Referencia: " + formatUSDC(amountCop)
+                        : (amountCop / 1000000).toFixed(6) + " XLM de prueba"}
                     </p>
                   </div>
                 </div>
@@ -165,20 +181,33 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
                 <div className="space-y-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const created = onDonate(camp.id, donorAlias, donorType, amountCop);
+                    disabled={camp.status !== "active" || amountCop <= 0}
+                    onClick={async () => {
+                      const key = JSON.stringify([camp.id, donorAlias, donorType, amountCop]);
+                      const rid = requestIds.current.get(key) ?? crypto.randomUUID();
+                      requestIds.current.set(key, rid);
+                      const created = await onDonate(camp.id, donorAlias, donorType, amountCop, rid);
+                      if (!created) return;
+                      requestIds.current.delete(key);
                       setActiveCert({ campaign: camp, donation: created });
                     }}
                     className="w-full rounded-lg bg-[#1B4332] py-2.5 text-sm font-medium text-white hover:bg-[#2D6A4F]"
                   >
-                    Donar protegido en Escrow
+                    {camp.status === "active" ? "Registrar aporte de prueba" : "Meta alcanzada"}
                   </button>
                   {camp.donations.length > 0 && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setActiveCert({ campaign: camp, donation: camp.donations[0] })
-                      }
+                      onClick={async () => {
+                        try {
+                          const d = await requestJson<Donation>(
+                            `/api/donations/${camp.donations[0].id}/certificate`,
+                          );
+                          setActiveCert({ campaign: camp, donation: d });
+                        } catch {
+                          setError("No se pudo consultar el comprobante.");
+                        }
+                      }}
                       className="w-full rounded-lg border border-[#E3E9DF] bg-white py-2 text-xs font-medium text-[#1B4332] hover:bg-[#EEF4EB]"
                     >
                       Ver último Certificado de Donación
@@ -193,7 +222,7 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
 
       {/* Modal de Certificado de Donación imprimible */}
       {activeCert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 print:static print:bg-white">
           <div className="w-full max-w-xl rounded-2xl border border-[#E3E9DF] bg-white p-8 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E3E9DF] pb-4">
               <img
@@ -209,40 +238,46 @@ export function DonorPage({ campaigns, onDonate }: DonorPageProps) {
             <div className="mt-5 space-y-3">
               <p className="flex items-center gap-2 text-xs font-semibold text-[#2D6A4F]">
                 <CheckCircle2 className="h-4 w-4" />
-                CERTIFICADO DE DONACIÓN PROTEGIDA EN ESCROW (STELLAR TESTNET)
+                CERTIFICADO DE PRUEBA · SIN VALIDEZ TRIBUTARIA
               </p>
               <h3 className="text-lg font-bold text-[#132219]">
                 Fundación Reciclando Sonrisas — Programa RENOVA
               </h3>
               <p className="text-sm text-[#4B5D52]">
-                Certifica que se recibió un aporte con destinación específica para la iniciativa{" "}
-                <strong>{activeCert.campaign.title}</strong> ({activeCert.campaign.organization?.anon_id}),
-                protegido en escrow por hitos verificables (Art. 257 E.T. · Entidad Vigilada).
+                Registro de un aporte de demostración para la iniciativa{" "}
+                <strong>{activeCert.campaign.title}</strong> (
+                {activeCert.campaign.organization?.anon_id}), sin transferencia de dinero real.
               </p>
 
               <dl className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3E9DF] bg-[#FAFBF8] p-4 text-xs">
                 <div>
                   <dt className="text-[#4B5D52]">Aportante (alias)</dt>
-                  <dd className="mt-0.5 font-semibold text-[#132219]">{activeCert.donation.donor_alias}</dd>
+                  <dd className="mt-0.5 font-semibold text-[#132219]">
+                    {activeCert.donation.donor_alias || "Reservado"}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-[#4B5D52]">Monto protegido</dt>
+                  <dt className="text-[#4B5D52]">Monto simulado</dt>
                   <dd className="mt-0.5 font-mono font-semibold text-[#1B4332]">
                     {formatCOP(activeCert.donation.amount_cop)} ({activeCert.donation.amount_usdc} USDC)
                   </dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-[#4B5D52]">Comprobante en Stellar Testnet (cero PII on-chain)</dt>
+                  <dt className="text-[#4B5D52]">Referencia del aporte</dt>
                   <dd className="mt-0.5">
-                    <a
-                      href={stellarExpertTxUrl(activeCert.donation.tx_hash)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[#2D6A4F] hover:underline"
-                    >
-                      {shortHash(activeCert.donation.tx_hash, 16, 10)}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {/^[a-f0-9]{64}$/.test(activeCert.donation.tx_hash) ? (
+                      <a
+                        href={stellarExpertTxUrl(activeCert.donation.tx_hash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[#2D6A4F] hover:underline"
+                      >
+                        {shortHash(activeCert.donation.tx_hash, 16, 10)}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <span>Demo local · {shortHash(activeCert.donation.tx_hash)}</span>
+                    )}
                   </dd>
                 </div>
               </dl>
