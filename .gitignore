@@ -2,6 +2,7 @@
 # Local agent skills/config & personal notes (never committed)
 .agents/
 NOTAS_PROYECTO.md
+*.zip
 
 # Python / Backend
 backend/.venv/

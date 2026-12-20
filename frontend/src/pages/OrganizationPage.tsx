@@ -4,16 +4,20 @@ import {
   BookOpen,
   CheckCircle2,
   FileCheck2,
+  FileText,
   Lock,
+  ShieldCheck,
   Sparkles,
   Sprout,
   Upload,
+  UploadCloud,
   Users,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RagAssistant } from "../components/RagAssistant";
 import { formulateCampaignAi } from "../lib/api";
-import { formatCOP, formatUSDC } from "../lib/format";
+import { computeFileSha256, formatCOP, formatFileSize, formatUSDC } from "../lib/format";
 import type { Campaign, CampaignDraftResponse, Organization } from "../lib/types";
 
 interface OrganizationPageProps {
@@ -80,10 +84,53 @@ export function OrganizationPage({
   const [evMilestoneId, setEvMilestoneId] = useState<number | null>(null);
   const [evFileName, setEvFileName] = useState("factura_fe9201_jornada.pdf");
   const [fileContent, setFileContent] = useState<string>();
+  const [evFileSize, setEvFileSize] = useState<number | null>(null);
+  const [evFileSha256, setEvFileSha256] = useState<string | null>(null);
+  const [evPreviewUrl, setEvPreviewUrl] = useState<string | null>(null);
+  const [evDragActive, setEvDragActive] = useState(false);
+  const [evFileError, setEvFileError] = useState<string | null>(null);
   const [evAmount, setEvAmount] = useState(250000);
   const [evDesc, setEvDesc] = useState(
     "Factura electrónica de logística y pesaje de 180 kg de residuos aprovechables en jornada comunitaria (sin personas identificables).",
   );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handlePickedEvidenceFile(file: File | undefined) {
+    if (!file) return;
+    setEvFileError(null);
+    const allowed = ["application/pdf", "image/jpeg", "image/png"];
+    if (!allowed.includes(file.type)) {
+      setEvFileError("Formato no permitido. Sube un archivo PDF, JPG o PNG.");
+      return;
+    }
+    if (file.size === 0 || file.size > 2097152) {
+      setEvFileError("El archivo debe pesar entre 1 byte y 2 MiB.");
+      return;
+    }
+    setEvFileName(file.name);
+    setEvFileSize(file.size);
+    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
+    setEvPreviewUrl(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+    const sha = await computeFileSha256(file);
+    setEvFileSha256(sha);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFileContent(String(reader.result).split(",")[1]);
+    };
+    reader.onerror = () => setEvFileError("No se pudo leer el archivo.");
+    reader.readAsDataURL(file);
+  }
+
+  function clearEvidenceFile() {
+    if (evPreviewUrl) URL.revokeObjectURL(evPreviewUrl);
+    setEvPreviewUrl(null);
+    setEvFileSize(null);
+    setEvFileSha256(null);
+    setFileContent(undefined);
+    setEvFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   if (!org) return null;
 
@@ -392,7 +439,9 @@ export function OrganizationPage({
               {draft && (
                 <div className="space-y-4 rounded-2xl border border-[#8CB87E] bg-[#F9FBF7] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-[#143326]">{draft.title}</h3>
+                    <p className="text-xs font-semibold text-[#245A41]">
+                      Borrador editable (revisa y ajusta antes de publicar)
+                    </p>
                     <span className="rounded-full bg-white px-3 py-1 font-mono text-xs text-[#245A41]">
                       motor: {draft.provider_used} · confirmación humana
                     </span>
@@ -412,17 +461,56 @@ export function OrganizationPage({
                     </div>
                   )}
 
-                  <p className="text-sm text-[#4A5E52]">{draft.description}</p>
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="text-[11px] font-medium text-[#4A5E52]">Título de la campaña</label>
+                      <input
+                        type="text"
+                        value={draft.title}
+                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                        className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-white px-3.5 py-2 text-sm font-semibold text-[#143326]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-medium text-[#4A5E52]">Descripción pública (sin datos personales)</label>
+                      <textarea
+                        rows={2}
+                        value={draft.description}
+                        onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                        className="mt-1 w-full rounded-xl border border-[#E4EBE1] bg-white p-3 text-xs text-[#4A5E52]"
+                      />
+                    </div>
+                  </div>
 
                   <div className="grid gap-3 md:grid-cols-3">
-                    {draft.milestones.map((m) => (
+                    {draft.milestones.map((m, idx) => (
                       <div
                         key={m.order_index}
-                        className="rounded-xl border border-[#E4EBE1] bg-white p-4"
+                        className="space-y-2 rounded-xl border border-[#E4EBE1] bg-white p-4"
                       >
-                        <p className="text-xs font-semibold text-[#143326]">{m.title}</p>
-                        <p className="mt-1 text-xs text-[#4A5E52]">{m.deliverable}</p>
-                        <p className="mt-2 font-mono text-xs font-semibold text-[#112118]">
+                        <input
+                          type="text"
+                          value={m.title}
+                          onChange={(e) => {
+                            const next = draft.milestones.map((item, i) =>
+                              i === idx ? { ...item, title: e.target.value } : item,
+                            );
+                            setDraft({ ...draft, milestones: next });
+                          }}
+                          className="w-full rounded-lg border border-[#E4EBE1] bg-[#F9FBF7] px-2.5 py-1.5 text-xs font-semibold text-[#143326]"
+                        />
+                        <textarea
+                          rows={2}
+                          value={m.deliverable}
+                          onChange={(e) => {
+                            const next = draft.milestones.map((item, i) =>
+                              i === idx ? { ...item, deliverable: e.target.value } : item,
+                            );
+                            setDraft({ ...draft, milestones: next });
+                          }}
+                          className="w-full rounded-lg border border-[#E4EBE1] bg-[#F9FBF7] p-2 text-[11px] text-[#4A5E52]"
+                        />
+                        <p className="font-mono text-xs font-semibold text-[#112118]">
                           {formatCOP(m.amount_cop)} · {m.amount_usdc} USDC
                         </p>
                       </div>
@@ -446,7 +534,7 @@ export function OrganizationPage({
                         setActiveTab("evidences");
                         setStatusNotice("Campaña registrada con el presupuesto por hitos.");
                       }}
-                      className="rounded-full bg-[#245A41] px-5 py-2 text-xs font-semibold text-white hover:bg-[#143326]"
+                      className="rounded-full bg-[#245A41] px-5 py-2 text-xs font-semibold text-white hover:bg-[#143326] disabled:opacity-40"
                     >
                       Confirmar y publicar campaña
                     </button>
@@ -528,63 +616,133 @@ export function OrganizationPage({
                 </div>
 
                 {evMilestoneId && camp.milestones.some((m) => m.id === evMilestoneId) && (
-                  <div className="space-y-3 rounded-xl border border-[#8CB87E] bg-white p-4">
-                    <p className="text-xs font-semibold text-[#143326]">
-                      Soporte ficticio · PDF, PNG o JPG de hasta 2 MiB. Sin datos personales ni rostros.
-                    </p>
-                    <input
-                      aria-label="Adjuntar soporte de prueba"
-                      type="file"
-                      accept=".pdf,.png,.jpg,.jpeg"
-                      className="block w-full text-xs file:mr-3 file:rounded-lg file:bg-[#EDF4EA] file:p-2"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        setFileContent(undefined);
-                        if (!f) return;
-                        if (f.size > 2097152 || f.size === 0) {
-                          e.target.value = "";
-                          setStatusNotice("El archivo debe pesar entre 1 byte y 2 MiB.");
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          setFileContent(String(reader.result).split(",")[1]);
-                          setEvFileName(f.name);
-                        };
-                        reader.onerror = () => setStatusNotice("No se pudo leer el archivo.");
-                        reader.readAsDataURL(f);
+                  <div className="space-y-4 rounded-2xl border border-[#8CB87E] bg-white p-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[#143326]">
+                          Cargar soporte contable y evidencia (PDF, PNG o JPG · máx. 2 MiB)
+                        </p>
+                        <p className="text-xs text-[#4A5E52]">
+                          Sin datos personales ni rostros de menores. Calculamos su huella SHA-256 al instante.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearEvidenceFile();
+                          setEvMilestoneId(null);
+                        }}
+                        aria-label="Cerrar carga de evidencia"
+                        className="rounded-lg p-1 text-[#4A5E52] hover:bg-[#EDF4EA]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setEvDragActive(true);
                       }}
-                    />
-                    <p className="text-xs text-[#4A5E52]">
-                      En modo local puedes omitir el archivo. En ese caso se calcula la huella de la
-                      descripción, el monto y el nombre.
-                    </p>
+                      onDragLeave={() => setEvDragActive(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setEvDragActive(false);
+                        void handlePickedEvidenceFile(e.dataTransfer.files?.[0]);
+                      }}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
+                        evDragActive
+                          ? "border-[#143326] bg-[#EDF4EA]"
+                          : "border-[#8CB87E]/70 bg-[#F9FBF7] hover:border-[#245A41] hover:bg-[#EDF4EA]/40"
+                      }`}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        aria-label="Adjuntar soporte de prueba"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg"
+                        className="hidden"
+                        onChange={(e) => void handlePickedEvidenceFile(e.target.files?.[0])}
+                      />
+
+                      {evFileSha256 ? (
+                        <div className="flex flex-wrap items-center gap-4 text-left">
+                          {evPreviewUrl ? (
+                            <img
+                              src={evPreviewUrl}
+                              alt="Vista previa del soporte"
+                              className="h-16 w-20 rounded-xl border border-[#E4EBE1] object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#EDF4EA] text-[#245A41]">
+                              <FileText className="h-6 w-6" />
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="truncate text-xs font-semibold text-[#112118]">
+                              {evFileName}{" "}
+                              {evFileSize !== null && (
+                                <span className="font-normal text-[#4A5E52]">
+                                  ({formatFileSize(evFileSize)})
+                                </span>
+                              )}
+                            </p>
+                            <p className="break-all font-mono text-[11px] text-[#245A41]">
+                              SHA-256 real: {evFileSha256}
+                            </p>
+                            <p className="flex items-center gap-1 text-[11px] text-[#4A5E52]">
+                              <ShieldCheck className="h-3.5 w-3.5 text-[#245A41]" />
+                              Archivo guardado off-chain en el servidor; solo su huella se ancla en Stellar.
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <UploadCloud className="mx-auto h-8 w-8 text-[#245A41]" />
+                          <p className="text-sm font-medium text-[#112118]">
+                            Arrastra y suelta tu factura o foto aquí, o haz clic para seleccionar
+                          </p>
+                          <p className="text-xs text-[#4A5E52]">
+                            En modo local puedes omitir el archivo y se calcula la huella de la descripción y el monto.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {evFileError && (
+                      <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{evFileError}</p>
+                    )}
+
                     <div className="grid gap-3 sm:grid-cols-2">
                       <input
                         type="text"
                         readOnly={Boolean(fileContent)}
                         value={evFileName}
                         onChange={(e) => setEvFileName(e.target.value)}
-                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 text-xs"
+                        className="rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 text-xs"
                       />
                       <input
                         type="number"
                         value={evAmount}
                         onChange={(e) => setEvAmount(Number(e.target.value))}
-                        className="rounded-lg border border-[#E4EBE1] px-3 py-2 font-mono text-xs"
+                        className="rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3 py-2 font-mono text-xs"
                       />
                     </div>
                     <textarea
                       rows={2}
                       value={evDesc}
                       onChange={(e) => setEvDesc(e.target.value)}
-                      className="w-full rounded-lg border border-[#E4EBE1] p-2.5 text-xs"
+                      className="w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-3 text-xs"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => setEvMilestoneId(null)}
-                        className="rounded-full border border-[#E4EBE1] px-3.5 py-1.5 text-xs text-[#4A5E52]"
+                        onClick={() => {
+                          clearEvidenceFile();
+                          setEvMilestoneId(null);
+                        }}
+                        className="rounded-full border border-[#E4EBE1] px-4 py-1.5 text-xs text-[#4A5E52]"
                       >
                         Cancelar
                       </button>
@@ -602,14 +760,15 @@ export function OrganizationPage({
                             ))
                           )
                             return;
+                          clearEvidenceFile();
                           setEvMilestoneId(null);
                           setStatusNotice(
                             "Evidencia enviada con huella SHA-256 para auditoría de la Fundación.",
                           );
                         }}
-                        className="rounded-full bg-[#245A41] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#143326]"
+                        className="rounded-full bg-[#143326] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#245A41]"
                       >
-                        Enviar a revisión
+                        Enviar soporte a revisión
                       </button>
                     </div>
                   </div>

@@ -28,3 +28,17 @@ export function stellarExpertAccountUrl(publicKey?: string | null): string {
   if (!publicKey) return "https://stellar.expert/explorer/testnet";
   return `https://stellar.expert/explorer/testnet/account/${encodeURIComponent(publicKey)}`;
 }
+
+export async function computeFileSha256(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}

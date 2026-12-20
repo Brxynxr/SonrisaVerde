@@ -38,9 +38,9 @@ _MINOR_NAMED_RE = re.compile(
     r"\b(?:niñ[oa]s?|menor(?:es)?|hijo|hija|estudiante)\s+"
     r"(?:llamad[oa]\s+)?([A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})?)"
 )
-# Detecta referencia explícita a fotos con rostros de menores
+# Detecta referencia explícita a fotos con rostros de menores (ignora frases preventivas como "sin rostros de menores")
 _MINOR_PHOTO_RE = re.compile(
-    r"\b(?:foto|fotograf[ií]a|rostro|cara)s?\s+(?:de|con)\s+(?:los\s+|las\s+)?(?:niñ[oa]s?|menores)\b",
+    r"(?<!\bsin\s)\b(?:foto|fotograf[ií]a|rostro|cara)s?\s+(?:de|con)\s+(?:los\s+|las\s+)?(?:niñ[oa]s?|menores)\b",
     re.IGNORECASE,
 )
 

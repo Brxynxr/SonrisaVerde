@@ -1,4 +1,4 @@
-import { CheckCircle2, ExternalLink, HeartHandshake, Printer, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ExternalLink, HeartHandshake, Printer, Search, ShieldCheck } from "lucide-react";
 import { useState, useRef } from "react";
 import { formatCOP, formatUSDC, shortHash, stellarExpertTxUrl } from "../lib/format";
 import { requestJson } from "../lib/api";
@@ -20,13 +20,32 @@ interface DonorPageProps {
 export function DonorPage({ campaigns, onDonate, foundation, mode }: DonorPageProps) {
   const requestIds = useRef(new Map<string, string>());
   const [error, setError] = useState("");
-  const verifiedCampaigns = campaigns.filter(
-    (c) =>
+  const [searchTerm, setSearchTerm] = useState("");
+  const [lineFilter, setLineFilter] = useState<string>("Todas");
+  const THEMATIC_FILTERS = [
+    "Todas",
+    "Economía Circular",
+    "Conservación",
+    "Turismo Sostenible",
+    "Desarrollo Territorial",
+  ];
+
+  const verifiedCampaigns = campaigns.filter((c) => {
+    const modeMatch =
       c.organization?.sello_status === "active" &&
       (mode === "local"
         ? /^(CDEMO|demo_)/.test(c.escrow_contract_id || "")
-        : /^C[A-Z2-7]{55}$/.test(c.escrow_contract_id || "")),
-  );
+        : /^C[A-Z2-7]{55}$/.test(c.escrow_contract_id || ""));
+    if (!modeMatch) return false;
+    const lineMatch = lineFilter === "Todas" || c.thematic_line === lineFilter;
+    const q = searchTerm.trim().toLowerCase();
+    const searchMatch =
+      !q ||
+      c.title.toLowerCase().includes(q) ||
+      c.description.toLowerCase().includes(q) ||
+      (c.organization?.name.toLowerCase().includes(q) ?? false);
+    return lineMatch && searchMatch;
+  });
   const [donorAlias, setDonorAlias] = useState("Donante Solidario (Verificado)");
   const [donorType, setDonorType] = useState<"external" | "foundation">("external");
   const [amountCop, setAmountCop] = useState(200000);
@@ -34,11 +53,48 @@ export function DonorPage({ campaigns, onDonate, foundation, mode }: DonorPagePr
 
   return (
     <div className="space-y-8">
-      <div className={activeCert ? "no-print" : ""}>
-        <h1 className="text-xl font-semibold text-[#132219]">Campañas Verificadas con Sello Renova</h1>
-        <p className="text-sm text-[#4B5D52]">
-          Usa un alias ficticio. Cada aporte genera un comprobante de prueba sin validez tributaria.
-        </p>
+      <div className={activeCert ? "no-print" : "space-y-4"}>
+        <div className="border-b border-[#E4EBE1] pb-5">
+          <p className="text-xs font-semibold text-[#245A41]">
+            Donaciones protegidas · Modo {mode === "testnet" ? "Stellar Testnet" : "Demo Local"}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#112118]">
+            Campañas Verificadas con Sello Renova
+          </h1>
+          <p className="mt-0.5 text-sm text-[#4A5E52]">
+            Usa un alias ficticio. Cada aporte queda protegido en escrow por hitos y genera comprobante verificable.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {THEMATIC_FILTERS.map((line) => (
+              <button
+                key={line}
+                type="button"
+                onClick={() => setLineFilter(line)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  lineFilter === line
+                    ? "bg-[#143326] text-white"
+                    : "border border-[#E4EBE1] bg-white text-[#4A5E52] hover:bg-[#EDF4EA]"
+                }`}
+              >
+                {line}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#4A5E52]" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar iniciativa u organización..."
+              className="w-full rounded-full border border-[#E4EBE1] bg-white py-2 pl-8 pr-3 text-xs text-[#112118] focus:border-[#245A41] focus:outline-none"
+            />
+          </div>
+        </div>
       </div>
 
       <div className={activeCert ? "no-print" : "space-y-6"}>
