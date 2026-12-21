@@ -13,6 +13,10 @@ export function formatUSDC(amountCop: number): string {
   return `${usdc.toFixed(2)} USDC`;
 }
 
+export function isRealStellarHash(hash?: string | null): hash is string {
+  return Boolean(hash && /^[a-f0-9]{64}$/i.test(hash));
+}
+
 export function shortHash(hash?: string | null, head = 8, tail = 6): string {
   if (!hash) return "Pendiente";
   if (hash.length <= head + tail + 3) return hash;
@@ -20,13 +24,17 @@ export function shortHash(hash?: string | null, head = 8, tail = 6): string {
 }
 
 export function stellarExpertTxUrl(txHash?: string | null): string {
-  if (!txHash) return "https://stellar.expert/explorer/testnet";
+  if (!isRealStellarHash(txHash)) {
+    return "https://stellar.expert/explorer/testnet";
+  }
   return `https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(txHash)}`;
 }
 
-export function stellarExpertAccountUrl(publicKey?: string | null): string {
-  if (!publicKey) return "https://stellar.expert/explorer/testnet";
-  return `https://stellar.expert/explorer/testnet/account/${encodeURIComponent(publicKey)}`;
+export function stellarExpertContractUrl(contractId?: string | null): string {
+  if (!contractId || !/^C[A-Z2-7]{55}$/.test(contractId)) {
+    return "https://stellar.expert/explorer/testnet";
+  }
+  return `https://stellar.expert/explorer/testnet/contract/${encodeURIComponent(contractId)}`;
 }
 
 export async function computeFileSha256(file: File): Promise<string> {

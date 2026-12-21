@@ -26,10 +26,8 @@ def check(valid, status: int, message: str):
 def safe(text: str, minimum: int = 1) -> str:
     text = text.strip()
     check(len(text) >= minimum and "\x00" not in text, 422, "Completa los campos de texto.")
-    # EVITAR EL FALSO POSITIVO DEL TEXTO PREDEFINIDO DEL COPILOTO #
-    sample = text.replace("sin rostros de menores", "sin personas identificables")
     check(
-        scan_and_redact_pii(sample).pii_clean,
+        scan_and_redact_pii(text).pii_clean,
         422,
         "Retira los datos personales o las referencias sensibles antes de guardar.",
     )

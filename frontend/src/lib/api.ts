@@ -5,11 +5,11 @@ import type {
   Organization,
   RagQueryResponse,
   RegulationDocument,
+  TransparencySummary,
 } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
-// CREDENCIALES DE DEMOSTRACION SOLO EN MEMORIA
 let access: Record<string, string> = {};
 export function setAccess(key = "", orgId?: number) {
   access = key ? { "X-Renova-Key": key } : {};
@@ -35,14 +35,40 @@ export async function requestJson<T>(path: string, init?: RequestInit): Promise<
 }
 
 export async function getDashboard() {
-  const [health, orgs, campaigns, regulations] = await Promise.all([
-    requestJson<{ status: string; mode: "local" | "testnet" }>("/api/health"),
+  const [health, orgs, campaigns, regulations, transparency] = await Promise.all([
+    requestJson<{
+      status: string;
+      mode: "local" | "testnet";
+      contract_id?: string | null;
+    }>("/api/health"),
     requestJson<Organization[]>("/api/orgs"),
     requestJson<Campaign[]>("/api/campaigns"),
     requestJson<RegulationDocument[]>("/api/rag/documents"),
+    requestJson<TransparencySummary>("/api/transparency"),
   ]);
   if (health.status !== "ok") throw new Error("PostgreSQL no está disponible.");
-  return { orgs, campaigns, regulations, mode: health.mode };
+  return {
+    orgs,
+    campaigns,
+    regulations,
+    transparency,
+    mode: health.mode,
+    contractId: health.contract_id ?? null,
+  };
+}
+
+export interface DemoAccessHints {
+  enabled: boolean;
+  foundation_key: string | null;
+  org_keys: Record<string, string>;
+}
+
+export async function fetchDemoAccessApi(): Promise<DemoAccessHints> {
+  try {
+    return await requestJson<DemoAccessHints>("/api/demo-access");
+  } catch {
+    return { enabled: false, foundation_key: null, org_keys: {} };
+  }
 }
 
 export async function downloadSupport(id: number, name: string) {

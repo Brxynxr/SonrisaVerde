@@ -2,6 +2,7 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  Download,
   ExternalLink,
   FilePlus2,
   ShieldAlert,
@@ -11,7 +12,12 @@ import {
 import { useState } from "react";
 import { RagAssistant } from "../components/RagAssistant";
 import { downloadSupport, uploadRegulationApi } from "../lib/api";
-import { formatCOP, shortHash, stellarExpertTxUrl } from "../lib/format";
+import {
+  formatCOP,
+  isRealStellarHash,
+  shortHash,
+  stellarExpertTxUrl,
+} from "../lib/format";
 import type { Campaign, Organization, RegulationDocument } from "../lib/types";
 
 interface FoundationPageProps {
@@ -25,7 +31,7 @@ interface FoundationPageProps {
   onAddRegulation: (doc: RegulationDocument) => void;
 }
 
-type FoundationTab = "sellos" | "audit" | "rag";
+type FoundationTab = "audit" | "sellos" | "rag";
 
 export function FoundationPage({
   orgs,
@@ -80,53 +86,55 @@ export function FoundationPage({
     onAddRegulation(saved);
     setRegTitle("");
     setRegContent("");
-    setNotice(`Reglamento "${saved.title}" publicado en el RAG compartido.`);
+    setNotice(`Reglamento "${saved.title}" publicado en la base normativa RAG.`);
   }
 
   return (
     <div className="space-y-7">
-      <div className="border-b border-[#E4EBE1] pb-5">
-        <p className="text-xs font-semibold text-[#245A41]">Entidad Vigilada · Programa RENOVA</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#112118]">
+      <div className="border-b border-[#E1EAE0] pb-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#1E563B]">
+          Entidad Vigilada · Programa RENOVA
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#0F1F17]">
           Panel Fundación Reciclando Sonrisas
         </h1>
-        <p className="mt-0.5 text-sm text-[#4A5E52]">
-          Habilitación de Sellos Renova on-chain, auditoría de evidencias asistida por IA y reglamentos
-          compartidos.
+        <p className="mt-0.5 text-sm text-[#4C6155]">
+          Gobernanza de Sellos Renova en Stellar, auditoría de desembolsos asistida por IA y base
+          normativa compartida.
         </p>
       </div>
 
-      {/* Franja ejecutiva limpia */}
+      {/* KPIs ejecutivos */}
       <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-2xl border border-[#E4EBE1] bg-white p-5">
-          <p className="text-2xl font-semibold tabular-nums text-[#143326]">{orgs.length}</p>
-          <p className="mt-0.5 text-xs text-[#4A5E52]">Organizaciones acompañadas</p>
+        <div className="surface-card p-5">
+          <p className="text-2xl font-semibold tabular-nums text-[#0F291E]">{orgs.length}</p>
+          <p className="mt-0.5 text-xs text-[#4C6155]">Organizaciones acompañadas</p>
         </div>
-        <div className="rounded-2xl border border-[#E4EBE1] bg-white p-5">
-          <p className="text-2xl font-semibold tabular-nums text-[#245A41]">{activeSellos}</p>
-          <p className="mt-0.5 text-xs text-[#4A5E52]">Sellos Renova activos</p>
+        <div className="surface-card p-5">
+          <p className="text-2xl font-semibold tabular-nums text-[#1E563B]">{activeSellos}</p>
+          <p className="mt-0.5 text-xs text-[#4C6155]">Sellos Renova activos</p>
         </div>
-        <div className="rounded-2xl border border-[#E4EBE1] bg-white p-5">
-          <p className="text-xl font-semibold tabular-nums text-[#112118]">{formatCOP(totalEscrow)}</p>
-          <p className="mt-0.5 text-xs text-[#4A5E52]">Protegido en Escrow</p>
+        <div className="surface-card p-5">
+          <p className="text-xl font-semibold tabular-nums text-[#0F1F17]">{formatCOP(totalEscrow)}</p>
+          <p className="mt-0.5 text-xs text-[#4C6155]">Resguardado en Escrow</p>
         </div>
-        <div className="rounded-2xl border border-[#E4EBE1] bg-white p-5">
-          <p className="text-xl font-semibold tabular-nums text-[#245A41]">
+        <div className="surface-card p-5">
+          <p className="text-xl font-semibold tabular-nums text-[#1E563B]">
             {formatCOP(totalReleased)}
           </p>
-          <p className="mt-0.5 text-xs text-[#4A5E52]">Liberado con evidencia</p>
+          <p className="mt-0.5 text-xs text-[#4C6155]">Liberado con evidencia</p>
         </div>
       </div>
 
-      {/* Sub-pestañas limpias */}
-      <div className="flex flex-wrap gap-2">
+      {/* Navegación por pestañas en cápsula */}
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E1EAE0] bg-white p-1.5 w-fit">
         <button
           type="button"
           onClick={() => setActiveTab("audit")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
             activeTab === "audit"
-              ? "bg-[#143326] text-white"
-              : "border border-[#E4EBE1] bg-white text-[#4A5E52] hover:bg-[#EDF4EA]"
+              ? "bg-[#0F291E] text-white shadow-2xs"
+              : "text-[#4C6155] hover:bg-[#F7FAF6] hover:text-[#0F291E]"
           }`}
         >
           <Sparkles className="h-3.5 w-3.5" />
@@ -135,10 +143,10 @@ export function FoundationPage({
         <button
           type="button"
           onClick={() => setActiveTab("sellos")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
             activeTab === "sellos"
-              ? "bg-[#143326] text-white"
-              : "border border-[#E4EBE1] bg-white text-[#4A5E52] hover:bg-[#EDF4EA]"
+              ? "bg-[#0F291E] text-white shadow-2xs"
+              : "text-[#4C6155] hover:bg-[#F7FAF6] hover:text-[#0F291E]"
           }`}
         >
           <Award className="h-3.5 w-3.5" />
@@ -147,10 +155,10 @@ export function FoundationPage({
         <button
           type="button"
           onClick={() => setActiveTab("rag")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
             activeTab === "rag"
-              ? "bg-[#143326] text-white"
-              : "border border-[#E4EBE1] bg-white text-[#4A5E52] hover:bg-[#EDF4EA]"
+              ? "bg-[#0F291E] text-white shadow-2xs"
+              : "text-[#4C6155] hover:bg-[#F7FAF6] hover:text-[#0F291E]"
           }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -159,26 +167,27 @@ export function FoundationPage({
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-[#8CB87E] bg-[#EDF4EA] px-4 py-3 text-sm text-[#143326]">
+        <div className="rounded-2xl border border-[#8CB87E] bg-[#EAF2E7] px-4 py-3 text-xs font-medium text-[#0F291E]">
           {notice}
         </div>
       )}
 
-      {/* TAB 1: Auditoría IA */}
+      {/* TAB 1: Auditoría de Hitos */}
       {activeTab === "audit" && (
-        <section className="space-y-4 rounded-2xl border border-[#E4EBE1] bg-white p-6">
+        <section className="surface-card space-y-5 p-6">
           <div>
-            <h2 className="text-lg font-semibold text-[#112118]">
+            <h2 className="text-lg font-semibold text-[#0F1F17]">
               Evidencias pendientes de aprobación humana
             </h2>
-            <p className="text-xs text-[#4A5E52]">
-              El auditor compara los datos declarados. Revisa el soporte antes de decidir.
+            <p className="text-xs text-[#4C6155]">
+              El Auditor IA pre-evalúa montos, coherencia y privacidad Ley 1581. Tu aprobación ejecuta la
+              función <code className="font-mono text-[#1E563B]">release</code> en el contrato Soroban.
             </p>
           </div>
 
           {pendingMilestones.length === 0 ? (
-            <div className="rounded-xl bg-[#F9FBF7] p-6 text-sm text-[#4A5E52]">
-              No hay hitos pendientes de revisión ahora mismo.
+            <div className="rounded-2xl border border-[#E1EAE0] bg-[#F7FAF6] p-6 text-xs text-[#4C6155]">
+              Bandeja al día: no hay hitos pendientes de revisión en este momento.
             </div>
           ) : (
             <div className="space-y-4">
@@ -187,66 +196,74 @@ export function FoundationPage({
                 return (
                   <div
                     key={milestone.id}
-                    className="space-y-4 rounded-2xl border border-[#8CB87E] bg-[#F9FBF7] p-5"
+                    className="space-y-4 rounded-2xl border border-[#8CB87E] bg-[#F7FAF6] p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-medium text-[#245A41]">
-                          {campaign.organization?.name} · {campaign.title}
+                        <p className="text-xs font-semibold text-[#1E563B]">
+                          {campaign.organization?.name} ({campaign.organization?.anon_id}) ·{" "}
+                          {campaign.title}
                         </p>
-                        <h3 className="text-base font-semibold text-[#112118]">{milestone.title}</h3>
+                        <h3 className="mt-0.5 text-base font-semibold text-[#0F1F17]">
+                          {milestone.title}
+                        </h3>
                       </div>
-                      <span className="font-mono text-base font-bold text-[#143326]">
+                      <span className="rounded-full bg-white px-3.5 py-1 font-mono text-sm font-bold text-[#0F291E] shadow-2xs">
                         {formatCOP(milestone.amount_cop)}
                       </span>
                     </div>
 
                     {latestEv && (
                       <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-1.5 rounded-xl border border-[#E4EBE1] bg-white p-4 text-xs">
-                          <p className="font-semibold text-[#112118]">Soporte cargado</p>
-                          <p className="text-[#4A5E52]">{latestEv.description}</p>
-                          <p className="font-mono text-[11px] text-[#4A5E52]">
-                            {latestEv.has_file ? "Archivo" : "Metadatos"}: {latestEv.file_name}
+                        <div className="space-y-2 rounded-xl border border-[#E1EAE0] bg-white p-4 text-xs">
+                          <div className="flex items-center justify-between">
+                            <p className="font-semibold text-[#0F1F17]">Soporte contable recibido</p>
+                            {latestEv.has_file && (
+                              <button
+                                type="button"
+                                className="inline-flex items-center gap-1 rounded-full bg-[#EAF2E7] px-2.5 py-1 text-[11px] font-semibold text-[#0F291E] hover:bg-[#d8e8d3]"
+                                onClick={() =>
+                                  downloadSupport(latestEv.id, latestEv.file_name).catch((err) =>
+                                    setNotice(err.message),
+                                  )
+                                }
+                              >
+                                <Download className="h-3 w-3" />
+                                Descargar PDF/Imagen
+                              </button>
+                            )}
+                          </div>
+                          <p className="leading-relaxed text-[#4C6155]">{latestEv.description}</p>
+                          <p className="font-mono text-[11px] text-[#4C6155]">
+                            Documento: {latestEv.file_name} · Reportado:{" "}
+                            {formatCOP(latestEv.reported_amount_cop)}
                           </p>
-                          {latestEv.has_file && (
-                            <button
-                              className="font-semibold underline"
-                              onClick={() =>
-                                downloadSupport(latestEv.id, latestEv.file_name).catch((err) =>
-                                  setNotice(err.message),
-                                )
-                              }
-                            >
-                              Descargar soporte
-                            </button>
-                          )}
-                          <p className="break-all font-mono text-[11px] text-[#245A41]">
+                          <p className="break-all rounded-lg bg-[#F7FAF6] px-2.5 py-1.5 font-mono text-[11px] text-[#1E563B]">
                             SHA-256: {latestEv.file_sha256}
                           </p>
                         </div>
 
-                        <div className="space-y-2 rounded-xl border border-[#E4EBE1] bg-white p-4 text-xs">
+                        <div className="space-y-2.5 rounded-xl border border-[#E1EAE0] bg-white p-4 text-xs">
                           <div className="flex items-center justify-between">
-                            <p className="font-semibold text-[#143326]">Dictamen del Auditor IA</p>
+                            <p className="font-semibold text-[#0F291E]">Dictamen del Auditor IA</p>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                 latestEv.ai_recommendation === "approve"
-                                  ? "bg-[#EDF4EA] text-[#143326]"
+                                  ? "bg-[#EAF2E7] text-[#0F291E]"
                                   : "bg-amber-50 text-amber-800"
                               }`}
                             >
                               {latestEv.ai_recommendation === "approve"
                                 ? "Sugiere aprobar"
-                                : "Revisar / Corregir"}
+                                : "Sugiere revisión"}
                             </span>
                           </div>
-                          <p className="text-[#4A5E52]">{latestEv.ai_notes}</p>
-                          <p className="flex items-center gap-1.5 text-[11px] text-[#143326]">
+                          <p className="leading-relaxed text-[#4C6155]">{latestEv.ai_notes}</p>
+                          <p className="flex items-center gap-1.5 pt-1 text-[11px] font-medium text-[#0F291E]">
                             {latestEv.pii_clean ? (
                               <>
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#245A41]" />
-                                Filtro Anti-PII y menores: limpio (Ley 1581)
+                                <ShieldCheck className="h-3.5 w-3.5 text-[#1E563B]" />
+                                Guardrail Anti-PII y menores: limpio (Ley 1581)
                               </>
                             ) : (
                               <>
@@ -259,17 +276,18 @@ export function FoundationPage({
                       </div>
                     )}
 
-                    <label className="block text-xs text-[#4A5E52]">
-                      Observación para la organización
+                    <label className="block text-xs font-medium text-[#4C6155]">
+                      Nota de auditoría o instrucción de mejora
                       <input
                         value={notes[milestone.id] ?? ""}
-                        placeholder="Explica el cambio que necesitas antes de aprobar"
+                        placeholder="Opcional al aprobar; obligatoria o descriptiva al solicitar cambios…"
                         onChange={(e) => setNotes({ ...notes, [milestone.id]: e.target.value })}
                         maxLength={600}
-                        className="mt-1 w-full rounded-lg border border-[#d1ddd0] bg-white p-2 text-sm"
+                        className="mt-1 w-full rounded-xl border border-[#E1EAE0] bg-white px-3.5 py-2 text-xs text-[#0F1F17] focus:border-[#1E563B] focus:outline-none"
                       />
                     </label>
-                    <div className="flex flex-wrap justify-end gap-2 border-t border-[#E4EBE1] pt-3">
+
+                    <div className="flex flex-wrap justify-end gap-2 border-t border-[#E1EAE0] pt-3">
                       <button
                         type="button"
                         onClick={async () => {
@@ -278,13 +296,13 @@ export function FoundationPage({
                             !(await onRequestChanges(
                               milestone.id,
                               notes[milestone.id]?.trim() ||
-                                "Ajusta el monto o adjunta un soporte ficticio legible que corresponda al hito.",
+                                "Por favor ajusta el soporte contable para que coincida con el monto y entregable del hito.",
                             ))
                           )
                             return;
                           setNotice(`Se solicitó corrección para ${milestone.title}.`);
                         }}
-                        className="rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-medium text-amber-900 hover:bg-amber-50"
+                        className="rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-50"
                       >
                         Solicitar corrección
                       </button>
@@ -301,7 +319,7 @@ export function FoundationPage({
                             return;
                           setNotice(`Hito aprobado y liberado (${formatCOP(milestone.amount_cop)}).`);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-5 py-2 text-xs font-semibold text-white hover:bg-[#245A41]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#0F291E] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E563B]"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Aprobar y liberar {formatCOP(milestone.amount_cop)}
@@ -317,39 +335,44 @@ export function FoundationPage({
 
       {/* TAB 2: Sellos Renova */}
       {activeTab === "sellos" && (
-        <section className="space-y-4 rounded-2xl border border-[#E4EBE1] bg-white p-6">
+        <section className="surface-card space-y-4 p-6">
           <div>
-            <h2 className="text-lg font-semibold text-[#112118]">
-              Emisión y revocación del Sello Renova
+            <h2 className="text-lg font-semibold text-[#0F1F17]">
+              Emisión y gobernanza del Sello Renova
             </h2>
-            <p className="text-xs text-[#4A5E52]">
-              Solo el identificador anónimo (<span className="font-mono">RENOVA-ORG-XXX</span>) va a
-              blockchain; RUT y Cámara de Comercio permanecen off-chain.
+            <p className="text-xs text-[#4C6155]">
+              Solo el código anónimo (<span className="font-mono text-[#1E563B]">RENOVA-ORG-XXX</span>)
+              se registra en Stellar Testnet; documentos legales permanecen resguardados off-chain.
             </p>
           </div>
 
-          <div className="divide-y divide-[#E4EBE1] rounded-xl border border-[#E4EBE1]">
+          <div className="divide-y divide-[#E1EAE0] overflow-hidden rounded-2xl border border-[#E1EAE0]">
             {orgs.map((o) => (
-              <div key={o.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
+              <div
+                key={o.id}
+                className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 transition-colors hover:bg-[#F7FAF6]"
+              >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#245A41]">{o.anon_id}</span>
-                    <span className="text-sm font-semibold text-[#112118]">{o.name}</span>
-                    <span className="text-xs text-[#4A5E52]">· {o.municipality}</span>
+                    <span className="rounded-full bg-[#EAF2E7] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#1E563B]">
+                      {o.anon_id}
+                    </span>
+                    <span className="text-sm font-semibold text-[#0F1F17]">{o.name}</span>
+                    <span className="text-xs text-[#4C6155]">· {o.municipality}</span>
                   </div>
-                  <p className="text-xs text-[#4A5E52]">
+                  <p className="text-xs text-[#4C6155]">
                     Módulos: <strong>{o.completed_modules}/3</strong> · RUT:{" "}
-                    <strong>{o.has_rut ? "Verificado" : "Pendiente"}</strong> · Cámara:{" "}
+                    <strong>{o.has_rut ? "Verificado" : "Pendiente"}</strong> · Cámara de Comercio:{" "}
                     <strong>{o.has_chamber_commerce ? "Verificada" : "En trámite"}</strong>
                   </p>
-                  {o.sello_tx_hash && /^[a-f0-9]{64}$/.test(o.sello_tx_hash) && (
+                  {isRealStellarHash(o.sello_tx_hash) && (
                     <a
                       href={stellarExpertTxUrl(o.sello_tx_hash)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-[#245A41] hover:underline"
+                      className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[#1E563B] hover:underline"
                     >
-                      TX Sello: {shortHash(o.sello_tx_hash)}
+                      TX Sello en Stellar: {shortHash(o.sello_tx_hash)}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
@@ -364,7 +387,7 @@ export function FoundationPage({
                         if (!(await onIssueSello(o.id))) return;
                         setNotice(`Sello Renova emitido para ${o.name}.`);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#143326] px-4 py-2 text-xs font-semibold text-white hover:bg-[#245A41]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0F291E] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E563B]"
                     >
                       <ShieldCheck className="h-4 w-4" />
                       Emitir Sello Renova
@@ -372,8 +395,8 @@ export function FoundationPage({
                   )}
                   {o.sello_status === "active" && (
                     <>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF4EA] px-3 py-1 text-xs font-semibold text-[#143326]">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF2E7] px-3 py-1 text-xs font-semibold text-[#0F291E]">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#1E563B]" />
                         Activo
                       </span>
                       <button
@@ -383,19 +406,21 @@ export function FoundationPage({
                           if (!(await onRevokeSello(o.id))) return;
                           setNotice(`Sello Renova revocado para ${o.name}.`);
                         }}
-                        className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                        className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
                       >
                         Revocar
                       </button>
                     </>
                   )}
                   {o.sello_status === "none" && (
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+                    <span className="rounded-full border border-[#E1EAE0] bg-[#F7FAF6] px-3 py-1 text-xs text-[#4C6155]">
                       En formación ({o.completed_modules}/3)
                     </span>
                   )}
                   {o.sello_status === "revoked" && (
-                    <span className="text-xs text-amber-800">Revocado · Esperando nueva solicitud</span>
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                      Revocado · Esperando solicitud
+                    </span>
                   )}
                 </div>
               </div>
@@ -410,24 +435,27 @@ export function FoundationPage({
           <div className="lg:col-span-7">
             <RagAssistant role="foundation" />
           </div>
-          <section className="rounded-2xl border border-[#E4EBE1] bg-white p-6 lg:col-span-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-[#143326]">
-              <FilePlus2 className="h-4 w-4 text-[#245A41]" />
-              Cargar nuevo reglamento ({regulations.length} activos)
+          <section className="surface-card p-6 lg:col-span-5">
+            <h3 className="flex items-center gap-2 text-base font-semibold text-[#0F291E]">
+              <FilePlus2 className="h-4 w-4 text-[#1E563B]" />
+              Publicar circular o reglamento ({regulations.length} activos)
             </h3>
+            <p className="mt-1 text-xs text-[#4C6155]">
+              Quedará indexado de inmediato para consultas de todas las organizaciones comunitarias.
+            </p>
             <form onSubmit={handleAddRegulation} className="mt-4 space-y-3">
               <input
                 type="text"
                 value={regTitle}
                 onChange={(e) => setRegTitle(e.target.value)}
                 placeholder="Título del reglamento o circular"
-                className="w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-3.5 py-2.5 text-xs"
+                className="w-full rounded-xl border border-[#E1EAE0] bg-[#F7FAF6] px-3.5 py-2.5 text-xs focus:border-[#1E563B] focus:bg-white focus:outline-none"
               />
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={regCategory}
                   onChange={(e) => setRegCategory(e.target.value)}
-                  className="rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-[#E1EAE0] bg-[#F7FAF6] px-2.5 py-2 text-xs focus:border-[#1E563B] focus:bg-white focus:outline-none"
                 >
                   <option>DIAN y Tributario</option>
                   <option>Contabilidad y Evidencias</option>
@@ -439,21 +467,21 @@ export function FoundationPage({
                   value={regSource}
                   onChange={(e) => setRegSource(e.target.value)}
                   placeholder="Fuente / Circular"
-                  className="rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-[#E1EAE0] bg-[#F7FAF6] px-2.5 py-2 text-xs focus:border-[#1E563B] focus:bg-white focus:outline-none"
                 />
               </div>
               <textarea
                 rows={4}
                 value={regContent}
                 onChange={(e) => setRegContent(e.target.value)}
-                placeholder="Contenido normativo que podrán consultar las organizaciones..."
-                className="w-full rounded-xl border border-[#E4EBE1] bg-[#F9FBF7] p-3 text-xs"
+                placeholder="Redacta los lineamientos contables, tributarios o de protección de datos…"
+                className="w-full rounded-xl border border-[#E1EAE0] bg-[#F7FAF6] p-3 text-xs focus:border-[#1E563B] focus:bg-white focus:outline-none"
               />
               <button
                 type="submit"
-                className="w-full rounded-full bg-[#143326] py-2.5 text-xs font-semibold text-white hover:bg-[#245A41]"
+                className="w-full rounded-full bg-[#0F291E] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E563B]"
               >
-                Publicar reglamento compartido
+                Publicar en RAG compartido
               </button>
             </form>
           </section>

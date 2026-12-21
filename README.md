@@ -14,6 +14,16 @@ Evolución digital del programa **RENOVA** de la **Fundación Reciclando Sonrisa
 - **Código fuente Rust:** [contracts/renova/src/lib.rs](contracts/renova/src/lib.rs) (`seal`, `open`, `fund`, `release`, `budget`, `proof`).
 - **WASM compilado:** `backend/contract/renova_escrow.wasm`.
 
+### Evidencia Real Confirmada en Stellar Testnet
+| Operación en Cadena | Organización / Campaña | Hash de Transacción (Testnet) |
+| :--- | :--- | :--- |
+| **Sello Renova (`seal`)** | `RENOVA-ORG-001` · Tambores Verdes del Atlántico | [`39d37e1d7aadc99b53aa60176454f08aff7b420beea472ff7fe33d5bae4c68aa`](https://stellar.expert/explorer/testnet/tx/39d37e1d7aadc99b53aa60176454f08aff7b420beea472ff7fe33d5bae4c68aa) |
+| **Apertura Escrow (`open`)** | Tambores y Sonido (`$1.000.000 COP`) | [`dc59b30a617b73ced25e7e0ebcb6d14b01e4d779b5740ba9d3c6f8b5c054cfae`](https://stellar.expert/explorer/testnet/tx/dc59b30a617b73ced25e7e0ebcb6d14b01e4d779b5740ba9d3c6f8b5c054cfae) |
+| **Donación en Escrow (`fund`)** | Aporte externo (`$700.000 COP`) | [`f53e94776084522fe9e98624bd6aafff66f70220235d0ae232a7707a8519edff`](https://stellar.expert/explorer/testnet/tx/f53e94776084522fe9e98624bd6aafff66f70220235d0ae232a7707a8519edff) |
+| **Sello Renova (`seal`)** | `RENOVA-ORG-002` · Guardianes del Manglar | [`0854f11db610bdddd53d76860820a4ec59d250e42302022debcbcfb68c360cd5`](https://stellar.expert/explorer/testnet/tx/0854f11db610bdddd53d76860820a4ec59d250e42302022debcbcfb68c360cd5) |
+| **Apertura Escrow (`open`)** | Vivero Mangle Rojo (`$1.200.000 COP`) | [`904a62c42635874430a35d14b5ad4adcf9026fc197410df2aafab4321ff18828`](https://stellar.expert/explorer/testnet/tx/904a62c42635874430a35d14b5ad4adcf9026fc197410df2aafab4321ff18828) |
+| **Liberación Hito 1 (`release`)** | Hito 1 con huella `SHA-256` (`$600.000 COP`) | [`69190ed99b7fad6ffb71570d145f2c5a5db1f73cf6faa44883f925b5563cff9b`](https://stellar.expert/explorer/testnet/tx/69190ed99b7fad6ffb71570d145f2c5a5db1f73cf6faa44883f925b5563cff9b) |
+
 > **Privacidad desde el diseño (Ley 1581 de 2012):** Ningún dato personal ni de menores va a la blockchain. En Stellar solo viven identificadores anónimos, montos de prueba, estado del Sello Renova y huellas criptográficas `SHA-256` de los soportes guardados off-chain.
 
 ---

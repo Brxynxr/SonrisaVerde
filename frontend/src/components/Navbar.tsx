@@ -1,6 +1,6 @@
-import { CheckCircle2, Coins, LogIn, LogOut, ShieldCheck, Wallet } from "lucide-react";
-import { shortHash } from "../lib/format";
-import type { WalletState } from "../lib/stellar";
+import { ExternalLink, LogIn, LogOut } from "lucide-react";
+import { useEffect, useState } from "react";
+import { shortHash, stellarExpertContractUrl } from "../lib/format";
 import type { AppRole } from "../lib/types";
 import type { UserSession } from "./LoginModal";
 import { SonrisaVerdeLogo } from "./SonrisaVerdeLogo";
@@ -8,38 +8,44 @@ import { SonrisaVerdeLogo } from "./SonrisaVerdeLogo";
 interface NavbarProps {
   view: AppRole;
   session: UserSession | null;
+  mode: "local" | "testnet";
+  contractId: string | null;
+  apiLive: boolean;
   onChangeView: (view: AppRole) => void;
   onOpenLogin: () => void;
   onLogout: () => void;
-  wallet: WalletState;
-  apiLive: boolean;
-  onConnectWallet: () => void;
-  onEnableDemoWallet: () => void;
-  onFundFriendbot: () => void;
-  friendbotMsg: string | null;
 }
 
 export function Navbar({
   view,
   session,
+  mode,
+  contractId,
+  apiLive,
   onChangeView,
   onOpenLogin,
   onLogout,
-  wallet,
-  apiLive,
-  onConnectWallet,
-  onEnableDemoWallet,
-  onFundFriendbot,
-  friendbotMsg,
 }: NavbarProps) {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const isHomeDark = view === "home";
+  const isOverlayHero = isHomeDark && !scrolled;
+
   const roleLabel =
     session?.role === "organization"
-      ? "Organización"
+      ? session.displayName
       : session?.role === "foundation"
-      ? "Fundación"
-      : session?.role === "donor"
-      ? "Donante"
-      : "";
+        ? "Fundación"
+        : session?.role === "donor"
+          ? "Donante"
+          : "";
 
   function handleSectionLink(sectionId: string) {
     if (view !== "home") {
@@ -53,96 +59,144 @@ export function Navbar({
   }
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#E3E9DF] bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <header
+      className={`no-print z-40 transition-all duration-300 ${
+        isHomeDark ? "fixed inset-x-0 top-0" : "sticky top-0"
+      } ${
+        isOverlayHero
+          ? "border-b border-white/10 bg-gradient-to-b from-[#06140E]/70 to-transparent backdrop-blur-[2px]"
+          : isHomeDark
+            ? "border-b border-white/12 bg-[#06140E]/82 backdrop-blur-xl shadow-lg"
+            : "border-b border-[#E1EAE0]/85 bg-[#F7FAF6]/90 backdrop-blur-xl shadow-2xs"
+      }`}
+    >
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <button
           type="button"
           onClick={() => onChangeView("home")}
-          className="flex items-center gap-3 text-left"
+          className="flex items-center gap-3 text-left transition-opacity hover:opacity-90"
         >
-          <SonrisaVerdeLogo />
+          <SonrisaVerdeLogo inverted={isHomeDark} />
         </button>
 
-        {/* Navegación contextual: Landing pública vs Sesión autenticada */}
+        {/* Navegación limpia y consistente */}
         {!session ? (
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Navegación pública">
+          <nav
+            className={`flex flex-wrap items-center gap-0.5 rounded-full p-1 transition-all ${
+              isHomeDark
+                ? "border border-white/15 bg-white/10 backdrop-blur-md"
+                : "border border-[#E1EAE0] bg-white/95 shadow-2xs"
+            }`}
+            aria-label="Navegación pública"
+          >
             <button
               type="button"
               onClick={() => onChangeView("home")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 view === "home"
-                  ? "bg-[#EEF4EB] text-[#1B4332]"
-                  : "text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332]"
+                  ? isHomeDark
+                    ? "bg-white text-[#06140E] shadow-2xs"
+                    : "bg-[#0F291E] text-white shadow-2xs"
+                  : isHomeDark
+                    ? "text-white/85 hover:bg-white/15 hover:text-white"
+                    : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
               }`}
             >
               Inicio
             </button>
             <button
               type="button"
-              onClick={() => handleSectionLink("fundacion")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
-            >
-              Fundación
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSectionLink("blockchain")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] md:inline-block"
-            >
-              Blockchain
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSectionLink("comunidad")}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332] lg:inline-block"
-            >
-              Comunidad
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeView("transparency")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === "transparency"
-                  ? "bg-[#EEF4EB] text-[#1B4332]"
-                  : "text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332]"
-              }`}
-            >
-              Transparencia
-            </button>
-          </nav>
-        ) : (
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Navegación de sesión">
-            <button
-              type="button"
-              onClick={() => onChangeView(session.role)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === session.role
-                  ? "bg-[#1B4332] text-white"
-                  : "text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332]"
-              }`}
-            >
-              Mi Espacio ({roleLabel})
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeView("donor")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === "donor" && session.role !== "donor"
-                  ? "bg-[#1B4332] text-white"
-                  : session.role === "donor"
-                  ? "hidden"
-                  : "text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332]"
+              onClick={() => handleSectionLink("campanas")}
+              className={`hidden rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors md:inline-block ${
+                isHomeDark
+                  ? "text-white/85 hover:bg-white/15 hover:text-white"
+                  : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
               }`}
             >
               Campañas
             </button>
             <button
               type="button"
+              onClick={() => handleSectionLink("fundacion")}
+              className={`hidden rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors md:inline-block ${
+                isHomeDark
+                  ? "text-white/85 hover:bg-white/15 hover:text-white"
+                  : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
+              }`}
+            >
+              Fundación
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink("comunidad")}
+              className={`hidden rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors lg:inline-block ${
+                isHomeDark
+                  ? "text-white/85 hover:bg-white/15 hover:text-white"
+                  : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
+              }`}
+            >
+              Comunidad
+            </button>
+            <button
+              type="button"
               onClick={() => onChangeView("transparency")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                 view === "transparency"
-                  ? "bg-[#1B4332] text-white"
-                  : "text-[#4B5D52] hover:bg-[#EEF4EB] hover:text-[#1B4332]"
+                  ? "bg-[#0F291E] text-white shadow-2xs"
+                  : isHomeDark
+                    ? "text-white/85 hover:bg-white/15 hover:text-white"
+                    : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
+              }`}
+            >
+              Transparencia
+            </button>
+          </nav>
+        ) : (
+          <nav
+            className={`flex flex-wrap items-center gap-0.5 rounded-full p-1 transition-all ${
+              isHomeDark
+                ? "border border-white/15 bg-white/10 backdrop-blur-md"
+                : "border border-[#E1EAE0] bg-white/95 shadow-2xs"
+            }`}
+            aria-label="Navegación de sesión"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeView(session.role)}
+              className={`max-w-48 truncate rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                view === session.role
+                  ? "bg-[#0F291E] text-white shadow-2xs"
+                  : isHomeDark
+                    ? "text-white/85 hover:bg-white/15 hover:text-white"
+                    : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
+              }`}
+            >
+              {roleLabel}
+            </button>
+            {session.role !== "donor" && (
+              <button
+                type="button"
+                onClick={() => onChangeView("donor")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  view === "donor"
+                    ? "bg-[#0F291E] text-white shadow-2xs"
+                    : isHomeDark
+                      ? "text-white/85 hover:bg-white/15 hover:text-white"
+                      : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
+                }`}
+              >
+                Campañas
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onChangeView("transparency")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                view === "transparency"
+                  ? "bg-[#0F291E] text-white shadow-2xs"
+                  : isHomeDark
+                    ? "text-white/85 hover:bg-white/15 hover:text-white"
+                    : "text-[#4C6155] hover:bg-[#EAF2E7] hover:text-[#0F291E]"
               }`}
             >
               Transparencia
@@ -150,112 +204,74 @@ export function Navbar({
           </nav>
         )}
 
-        {/* Acciones derechas: Donar + Ingresar (público) o Wallet + Salir (autenticado) */}
+        {/* Acciones limpias */}
         <div className="flex items-center gap-2">
+          {!isOverlayHero && apiLive && mode === "testnet" && contractId && (
+            <a
+              href={stellarExpertContractUrl(contractId)}
+              target="_blank"
+              rel="noreferrer"
+              title="Ver contrato Soroban desplegado en Stellar Expert Testnet"
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors xl:inline-flex ${
+                isHomeDark
+                  ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                  : "border-[#8CB87E]/70 bg-white text-[#0F291E] hover:bg-[#EAF2E7]"
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full bg-[#4ADE80]" />
+              <span>Testnet</span>
+              <span className={`font-mono ${isHomeDark ? "text-white/75" : "text-[#4C6155]"}`}>
+                {shortHash(contractId, 4, 4)}
+              </span>
+              <ExternalLink className={`h-3 w-3 ${isHomeDark ? "text-[#8CE0A7]" : "text-[#1E563B]"}`} />
+            </a>
+          )}
+
           {!session ? (
             <>
               <button
                 type="button"
                 onClick={() => onChangeView("donor")}
-                className="rounded-lg border border-[#1B4332]/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1B4332] hover:bg-[#EEF4EB]"
+                className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+                  view === "donor"
+                    ? "border-[#0F291E] bg-[#0F291E] text-white"
+                    : isHomeDark
+                      ? "border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
+                      : "border-[#0F291E]/20 bg-white text-[#0F291E] hover:bg-[#EAF2E7]"
+                }`}
               >
                 Donar
               </button>
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F]"
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+                  isHomeDark
+                    ? "bg-white text-[#06140E] shadow-sm hover:bg-[#EAF5EC]"
+                    : "bg-[#0F291E] text-white hover:bg-[#1E563B]"
+                }`}
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Ingresar
               </button>
             </>
           ) : (
-            <>
-              <span
-                title={apiLive ? "Conectado a FastAPI + PostgreSQL" : "Modo resiliente local"}
-                className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium xl:inline-flex ${
-                  apiLive
-                    ? "border-[#8CB87E]/60 bg-[#EEF4EB] text-[#1B4332]"
-                    : "border-amber-200 bg-amber-50 text-amber-800"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${apiLive ? "bg-[#2D6A4F]" : "bg-amber-500"}`}
-                />
-                {apiLive ? "API en vivo" : "Seed local"}
-              </span>
-
-              {wallet.connected ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-[#8CB87E]/70 bg-[#EEF4EB] px-2.5 py-1.5 text-xs text-[#1B4332]">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#2D6A4F]" />
-                  <span className="font-mono">{shortHash(wallet.publicKey, 4, 4)}</span>
-                  {!wallet.demoMode && (
-                    <button
-                      type="button"
-                      onClick={onFundFriendbot}
-                      className="ml-1 inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#1B4332]"
-                    >
-                      <Coins className="h-3 w-3" />
-                      Friendbot
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={onConnectWallet}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#2D6A4F] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1B4332]"
-                  >
-                    <Wallet className="h-3.5 w-3.5" />
-                    Varial
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onEnableDemoWallet}
-                    className="hidden rounded-lg border border-[#E3E9DF] bg-white px-2 py-1.5 text-[11px] font-medium text-[#4B5D52] hover:bg-[#EEF4EB] sm:inline-block"
-                  >
-                    Demo
-                  </button>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={onLogout}
-                title={`Cerrar sesión (${session.displayName})`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E3E9DF] px-2.5 py-1.5 text-xs font-medium text-[#4B5D52] hover:bg-red-50 hover:text-red-700"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Salir</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onLogout}
+              title={`Cerrar sesión (${session.displayName})`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                isHomeDark
+                  ? "border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
+                  : "border-[#E1EAE0] bg-white text-[#4C6155] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              }`}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Salir</span>
+            </button>
           )}
         </div>
       </div>
-
-      {(wallet.error || friendbotMsg) && session && (
-        <div className="border-t border-[#E3E9DF] bg-[#FAFBF8] px-4 py-2 text-xs">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            {wallet.error && (
-              <p className="flex items-center gap-2 text-amber-800">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span>{wallet.error}</span>
-                <a
-                  href="https://varialwallet.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold underline"
-                >
-                  varialwallet.com
-                </a>
-              </p>
-            )}
-            {friendbotMsg && <p className="text-[#1B4332]">{friendbotMsg}</p>}
-          </div>
-        </div>
-      )}
     </header>
   );
 }

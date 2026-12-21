@@ -304,8 +304,8 @@ def submit_milestone_evidence(
             file_name=name,
             file_sha256=compute_sha256(data) if data else None,
         )
-        # EL AUDITOR REVISA LOS METADATOS. LOS BYTES NO SE ENVIAN AL MODELO #
-        report = audit_evidence(req, extra_documents=_fetch_db_regulations(conn), use_external_llm=False)
+        # EL AUDITOR REVISA LOS METADATOS CON GROQ (Y FALLBACK LOCAL SI NO HAY RED/KEY) #
+        report = audit_evidence(req, extra_documents=_fetch_db_regulations(conn), use_external_llm=True)
         check(
             report.pii_clean,
             422,

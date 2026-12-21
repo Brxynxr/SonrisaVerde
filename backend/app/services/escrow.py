@@ -106,6 +106,15 @@ def contract_id() -> str:
     return _config()["contract"] if mode() == "testnet" else "demo_local_" + uuid4().hex
 
 
+def active_contract_id() -> str | None:
+    if mode() != "testnet" or not STATE.is_file():
+        return None
+    try:
+        return json.loads(STATE.read_text()).get("contract")
+    except Exception:
+        return None
+
+
 def matches_mode(ref: str | None) -> bool:
     if mode() == "local":
         return bool(ref and ref.startswith(("CDEMO", "demo_")))
@@ -177,7 +186,7 @@ def _invoke(conn, action, args, role="foundation", tag=""):
     config = _config()
     try:
         # SERIALIZAR LAS SECUENCIAS DE LAS CUENTAS DE LABORATORIO #
-        conn.execute("SELECT pg_advisory_xact_lock(276431, 10)")
+        conn.execute("SELECT pg_advisory_xact_lock(276431)")
         signer = Keypair.from_secret(config[role])
         with server() as rpc:
             check(rpc.get_network().passphrase == NETWORK, 503, "Red no válida.")

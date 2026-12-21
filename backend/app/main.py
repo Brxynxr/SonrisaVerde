@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import os
+import psycopg
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.core.db import check_db_health, ensure_demo_tables
-from app.core.access import User
+from app.core.db import check_db_health, ensure_demo_tables, get_db
+from app.core.access import User, _secret, org_code
 from app.services import escrow
 from app.services.stellar import verify_testnet_tx
 from app.core.errors import register_error_handlers
@@ -50,13 +52,27 @@ app.include_router(ai_rag.router, prefix="/api", tags=["Agentes IA y RAG Normati
 
 
 @app.get("/api/health", tags=["Sistema"])
-def health_check() -> dict[str, str | bool]:
+def health_check() -> dict[str, str | bool | None]:
     db_ok = check_db_health()
     return {
         "status": "ok" if db_ok else "degraded",
         "database_connected": db_ok,
         "stellar_network": settings.stellar_network,
         "mode": escrow.mode(),
+        "contract_id": escrow.active_contract_id(),
+    }
+
+
+@app.get("/api/demo-access", tags=["Sistema"])
+def demo_access_hints(conn: psycopg.Connection = Depends(get_db)) -> dict[str, object]:
+    """Facilita el cambio rápido de rol durante la evaluación/demo del hackathon."""
+    if os.getenv("ALLOW_DEMO_HINTS", "true").lower() not in {"1", "true", "yes"}:
+        return {"enabled": False, "foundation_key": None, "org_keys": {}}
+    rows = conn.execute("SELECT id FROM organizations ORDER BY id ASC").fetchall()
+    return {
+        "enabled": True,
+        "foundation_key": _secret("FOUNDATION"),
+        "org_keys": {str(r["id"]): org_code(r["id"]) for r in rows},
     }
 
 
